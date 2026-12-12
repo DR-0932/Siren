@@ -1,3 +1,4 @@
+A resume maker of everything that you ever wanted. 
 # Turborepo starter
 
 This Turborepo starter is maintained by the Turborepo core team.
