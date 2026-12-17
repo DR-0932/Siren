@@ -1,0 +1,143 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  email         String     @unique
+  emailVerified DateTime?
+  passwordHash  String?    
+  name          String?
+  avatarUrl     String?
+  role          Role       @default(USER)
+  status        UserStatus @default(ACTIVE)
+  lastLoginAt   DateTime?
+  deletedAt     DateTime?  // soft delete
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  profile  UserProfile?
+  resumes  Resume[]
+
+  @@index([status])
+  @@map("users")
+}
+// Google / GitHub login
+model Account {
+  id                String  @id @default(uuid()) @db.Uuid
+  userId            String  @db.Uuid
+  provider          String  // "google", "github"
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+// Refresh token sessions
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  refreshToken String   @unique // store a hash, not the raw token
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum FileFormat {
+  PDF
+  DOCX
+}
+
+enum ResumeStatus {
+  QUEUED
+  PROCESSING
+  DONE
+  FAILED
+}
+
+model UserProfile {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @db.Uuid
+  jobRole       String?          // "Fullstack Engineer"
+  lookingFor    String?          // "AI application engineer roles"
+  experienceYrs Int?
+  location      String?
+  techStack     String[]         // ["TypeScript", "Next.js"]
+  links         Json?            // { github, linkedin, portfolio }
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Resume {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @db.Uuid
+  title        String       // "Resume for AI roles"
+  targetRole   String?
+  status       ResumeStatus @default(QUEUED)
+  input        Json         // raw user input
+  content      Json?        // structured resume data (sections)
+  error        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files ResumeFile[]
+
+  @@index([userId, createdAt])
+  @@map("resumes")
+}
+
+model ResumeFile {
+  id          String     @id @default(uuid()) @db.Uuid
+  resumeId    String     @db.Uuid
+  format      FileFormat
+  storageKey  String     @unique  // "resumes/{userId}/{resumeId}.pdf"
+  sizeBytes   Int
+  mimeType    String
+  createdAt   DateTime   @default(now())
+
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, format])
+  @@map("resume_files")
+}

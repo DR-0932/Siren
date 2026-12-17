@@ -1,0 +1,38 @@
+{
+  "name": "Test User",
+  "summary": "Fullstack developer with 1 year of experience building web applications with TypeScript and Next.js. Seeking an AI Application Engineer role, bringing hands-on product experience from a marketplace clone and a voice AI project.",
+  "skills": [
+    "TypeScript",
+    "Next.js"
+  ],
+  "experience": [
+    {
+      "company": "",
+      "role": "Fullstack Developer",
+      "period": "1 year",
+      "bullets": [
+        "Built fullstack features using TypeScript and Next.js across a 1-year tenure.",
+        "Delivered end-to-end product work spanning frontend interfaces and backend integration."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Backpack Exchange Clone",
+      "description": "Built a clone of a backpack exchange marketplace as a fullstack web application.",
+      "tech": [
+        "TypeScript",
+        "Next.js"
+      ]
+    },
+    {
+      "name": "Voice AI",
+      "description": "Built a voice AI application as a fullstack project.",
+      "tech": [
+        "TypeScript",
+        "Next.js"
+      ]
+    }
+  ],
+  "education": []
+}
