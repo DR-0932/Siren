@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,interactive-widget=resizes-content"
+    />
+    <title>Folio — Resume builder</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script defer src="/assets/review.js"></script>
+    <script defer src="/assets/app.js"></script>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      width="0"
+      height="0"
+      style="position: absolute"
+    >
+      <defs>
+        <symbol id="mark" viewBox="0 0 32 32">
+          <path d="M2 6 29 1 17 30 13 17 2 6Z" fill="currentColor" />
+          <path d="M13 17 29 1 16 19 17 30Z" fill="white" />
+          <path d="M13 17 9 25 16 19Z" fill="currentColor" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M4 12H20M13 5l7 7-7 7" />
+        </symbol>
+        <symbol id="file" viewBox="0 0 24 24">
+          <path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4" />
+        </symbol>
+        <symbol id="case" viewBox="0 0 24 24">
+          <rect x="2" y="7" width="20" height="13" rx="2" />
+          <path d="M8 7V4h8v3M2 12q10 5 20 0M12 13v3" />
+        </symbol>
+        <symbol id="up" viewBox="0 0 24 24">
+          <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+        </symbol>
+        <symbol id="pen" viewBox="0 0 24 24">
+          <path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap row">
+        <a class="logo" href="/"
+          ><svg><use href="#mark" /></svg>Folio</a
+        >
+        <div id="actions" class="row" hidden>
+          <button id="report" class="plain" title="Download analysis as JSON">
+            JSON ↓</button
+          ><button class="black" id="download">
+            Download PDF <svg class="icon down"><use href="#up" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="landing">
+      <section class="wrap hero">
+        <div class="intro">
+          <h1>A resume that<br /><em>fits the role.</em></h1>
+          <p>
+            Start with a resume, a job description, or both. Get a tailored
+            draft you can refine in chat.
+          </p>
+          <img src="/assets/flight.svg" alt="" width="440" height="200" />
+        </div>
+        <div class="panel">
+          <form id="builder">
+            <h2>Build your resume</h2>
+            <p class="muted">Add at least one of the following.</p>
+            <div id="sources"></div>
+            <div class="question">
+              <svg class="icon"><use href="#pen" /></svg
+              ><span
+                >No resume yet?
+                <button type="button" class="link" id="ask">
+                  Fill out a questionnaire
+                </button></span
+              >
+            </div>
+            <details id="updates">
+              <summary>Career updates <span>Optional</span></summary>
+              <label class="check"
+                ><input type="checkbox" id="consent" name="consent" />Save my
+                contact details for career tips and follow-ups.</label
+              >
+              <fieldset disabled id="contacts">
+                <label
+                  >Contact me by<select name="channel">
+                    <option value="email">Email</option>
+                    <option value="whatsapp">WhatsApp</option>
+                  </select></label
+                >
+                <label
+                  >Send me<select name="topic">
+                    <option value="roadmap">A learning roadmap</option>
+                    <option value="jobs">Job search tips</option>
+                    <option value="guidance">Career guidance</option>
+                  </select></label
+                >
+                <label id="address"
+                  ><span>Email address</span
+                  ><input type="email" required name="contact" maxlength="254"
+                /></label>
+              </fieldset>
+            </details>
+            <p role="alert" class="error"></p>
+            <button class="black primary" type="submit">
+              Create my resume <svg class="icon"><use href="#arrow" /></svg>
+            </button>
+            <small
+              >DeepSeek reviews your inputs. A job description alone creates a
+              draft with blanks for your details.</small
+            >
+          </form>
+        </div>
+      </section>
+      <section class="info">
+        <div class="wrap">
+          <h2>How it works</h2>
+          <div class="steps">
+            <article>
+              <b>01</b>
+              <h3>Share your starting point</h3>
+              <p>
+                Upload a file, paste text, or answer a few questions about your
+                skills and experience.
+              </p>
+            </article>
+            <article>
+              <b>02</b>
+              <h3>Review your draft</h3>
+              <p>
+                See your experience organized around the role. Check the report
+                for strengths and missing skills.
+              </p>
+            </article>
+            <article>
+              <b>03</b>
+              <h3>Refine and download</h3>
+              <p>
+                Ask for edits in plain language. Check the details, then save
+                your resume as a PDF.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <div class="wrap row">
+          <a class="logo" href="/"
+            ><svg><use href="#mark" /></svg>Folio</a
+          ><a
+            href="https://www.linkedin.com/"
+            rel="noopener noreferrer"
+            target="_blank"
+            >LinkedIn ↗</a
+          >
+        </div>
+      </footer>
+    </main>
+    <dialog id="editor" aria-labelledby="dialogTitle">
+      <form id="editForm">
+        <div class="row">
+          <h2 id="dialogTitle"></h2>
+          <button type="button" class="plain close" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <div id="fields"></div>
+        <p class="error" role="alert"></p>
+        <button class="black primary">
+          Save details <svg class="icon"><use href="#arrow" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <main id="workspace" hidden>
+      <div id="waiting" role="status">
+        <div class="loading" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <h2 id="stage">Joining the queue</h2>
+        <p>Keep this page open while Folio works.</p>
+      </div>
+      <div id="failed" hidden>
+        <h2>We couldn’t finish this draft</h2>
+        <p role="alert"></p>
+        <a href="/">Return to builder</a>
+      </div>
+      <div class="desk" hidden>
+        <div class="meta row">
+          <span id="version"></span
+          ><button class="plain" id="history">Revision history</button>
+        </div>
+        <div class="workspace-grid">
+          <aside class="insights" aria-label="Resume analysis">
+            <div class="switcher" role="group" aria-label="Workspace view">
+              <button type="button" data-view="review" aria-pressed="true">
+                Review
+              </button>
+              <button type="button" data-view="scores" aria-pressed="false">
+                Scores
+              </button>
+              <button type="button" data-view="changes" aria-pressed="false">
+                Changes <span id="changeCount"></span>
+              </button>
+              <button type="button" data-view="resume" aria-pressed="false">
+                Resume
+              </button>
+            </div>
+            <div class="review-body">
+              <section id="review"></section>
+              <section id="scores" hidden></section>
+              <section id="changes" hidden></section>
+            </div>
+          </aside>
+          <div class="document">
+            <article id="paper" aria-label="Resume preview"></article>
+            <details id="receipt">
+              <summary>Agent activity</summary>
+              <pre></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div class="dock" hidden>
+        <form id="chat">
+          <div role="status" id="note"></div>
+          <div class="composer">
+            <input
+              enterkeyhint="send"
+              autocomplete="off"
+              required
+              maxlength="1500"
+              placeholder="Ask for a change to your resume…"
+              aria-label="Request a revision"
+            /><button class="black" aria-label="Send revision">
+              <svg class="icon"><use href="#arrow" /></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+    <dialog id="log">
+      <div class="row">
+        <h2>Revision history</h2>
+        <button class="plain close" aria-label="Close">×</button>
+      </div>
+      <div id="messages"></div>
+    </dialog>
+  </body>
+</html>

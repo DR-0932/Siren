@@ -2,6 +2,7 @@
   "name": "resume-agent",
   "private": true,
   "scripts": {
+    "agent": "cd apps/agent && uv run --locked uvicorn main:app --reload --host 127.0.0.1 --port 8000",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
