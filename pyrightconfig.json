@@ -1,0 +1,6 @@
+{
+  "include": ["apps/agent"],
+  "venvPath": "apps/agent",
+  "venv": ".venv",
+  "extraPaths": ["apps/agent", "apps/agent/.venv/lib/python3.14/site-packages"]
+}

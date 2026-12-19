@@ -1,0 +1,8 @@
+{
+  "python-envs.workspaceSearchPaths": [".venv", "*/.venv", "apps/agent/.venv"],
+  "python.defaultInterpreterPath": "${workspaceFolder}/apps/agent/.venv/bin/python",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/apps/agent",
+    "${workspaceFolder}/apps/agent/.venv/lib/python3.14/site-packages"
+  ]
+}
