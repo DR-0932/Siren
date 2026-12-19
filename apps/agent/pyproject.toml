@@ -1,0 +1,17 @@
+[project]
+name = "resume-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "langgraph>=1,<2",
+  "httpx",
+  "pydantic>=2",
+  "python-dotenv",
+  "python-multipart",
+  "pypdf",
+  "python-docx",
+  "jinja2>=3.1.6",
+  "weasyprint>=70.0",
+]

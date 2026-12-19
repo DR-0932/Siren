@@ -36,3 +36,13 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+.venv/
+__pycache__/
+
+# Local candidate data, generated exports and learned vocabulary
+/apps/agent/data/
+/apps/agent/outputs/
+/apps/agent/*.pdf
+/apps/agent/*.zip
+/apps/agent/results/
