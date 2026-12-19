@@ -1,0 +1,20 @@
+{
+  "React": ["ReactJS", "React.js", "React JS","react"],
+  "React Native": ["ReactNative","react native","React Native"],
+  "Node.js": ["NodeJS", "Node JS", "Node"],
+  "Next.js": ["NextJS", "Next JS"],
+  "Vue.js": ["Vue", "VueJS"],
+  "Angular": [], "JavaScript": ["JS"], "TypeScript": ["TS"],
+  "Python": [], "Java": [], "C++": [], "C#": [], ".NET": ["dotnet"],
+  "Go": ["Golang"], "Rust": [], "Ruby": [], "PHP": [], "Kotlin": [], "Swift": [],
+  "HTML": ["HTML5"], "CSS": ["CSS3"], "Tailwind CSS": ["Tailwind"],
+  "Express.js": ["ExpressJS"], "Django": [], "Flask": [], "FastAPI": [],
+  "SQL": [], "PostgreSQL": ["Postgres"], "MySQL": [], "MongoDB": ["Mongo DB"],
+  "Redis": [], "SQLite": [], "GraphQL": [], "REST": ["REST API", "REST APIs", "RESTful"],
+  "AWS": ["Amazon Web Services"], "Azure": ["Microsoft Azure"],
+  "GCP": ["Google Cloud", "Google Cloud Platform"], "Docker": [], "Kubernetes": ["K8s"],
+  "Git": [], "GitHub": [], "Linux": [], "CI/CD": [], "Terraform": [],
+  "Machine Learning": ["ML"], "Deep Learning": [], "NLP": ["Natural Language Processing"],
+  "PyTorch": [], "TensorFlow": [], "Pandas": [], "NumPy": [], "LangGraph": [],
+  "Excel": ["Microsoft Excel"], "Power BI": ["PowerBI"], "Tableau": [], "Figma": []
+}
