@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Resume</title>
+<style>
+@page {size: Letter; margin: 33pt 53pt 37pt}
+body {margin:0; font: 10pt/1.22 Carlito, "Liberation Sans", sans-serif; color:#101010; overflow-wrap:anywhere}
+header {text-align:center; margin-bottom:6pt}
+h1 {font-size:21pt; line-height:1.1; margin:0 0 3pt}
+h2 {font-size:12pt; margin:5pt 0 3pt; padding-bottom:1pt; border-bottom:.7pt solid black; break-after:avoid}
+a {color:#055cc7; text-decoration:underline}
+.row {margin:0 0 2pt; orphans:2; widows:2}
+.entry {margin-top:4pt; font-weight:bold; break-after:avoid}
+.detail {font-style:italic; break-after:avoid}
+.right {float:right; max-width:48%; margin-left:6pt; font-weight:normal; font-style:normal}
+.split {display:flow-root}
+.bullet {display:list-item; list-style:disc; margin-left:18pt}
+.contact {margin-bottom:2pt}
+</style>
+{% macro inline(text) -%}
+{% for label, url in links(text) %}{% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{% endfor %}
+{%- endmacro %}
+<body>
+{% if header %}<header>{% for line in header %}
+{% if loop.first and is_name %}<h1>{{ line }}</h1>{% else %}<div class="contact">{{ inline(line) }}</div>{% endif %}
+{% endfor %}</header>{% endif %}
+{% for section in sections %}
+{% if section.title %}<h2>{{ section.title }}</h2>{% endif %}
+{% for row in section.rows %}
+<div class="row {{ row.kind }}{% if row.right %} split{% endif %}">{% if row.right %}<span class="right">{{ inline(row.right) }}</span>{% endif %}{% if row.label %}<b>{{ row.label }}:</b> {% endif %}{{ inline(row.text) }}</div>
+{% endfor %}
+{% endfor %}
+</body></html>
