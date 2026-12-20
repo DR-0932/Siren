@@ -11,31 +11,26 @@ from .skills import LEARNED, vocabulary
 
 PROMPT = """
 Include a "review" object with:
-- "sections": array of {"section":"Projects","score":80,"strength":"...","improvement":"..."}
+- "sections": array of {"section":"Projects","score":80}
 for each populated section. Copy the section title exactly. Score 0-100 for specificity,
-clarity and demonstrated outcomes. Name concrete evidence, not generic praise.
-- "summary": a concise two-sentence review of the strongest evidence and most important weakness.
+clarity and demonstrated outcomes. Return scores only, without commentary.
 - Only when both a candidate resume and JD are supplied, include "fit" as an object:
 {"verdict":"Strong fit" or "Partial fit" or "Weak fit" or "Insufficient evidence",
-"reason":"one concise reason tied to the JD and resume",
-"gaps":["one actionable missing requirement per item, max 4"]}.
+"gaps":["short unmet requirement, no advice or skill lists, max 4"]}.
 Prioritize required criteria. Distinguish optional criteria and missing evidence from absent
 ability. Use only professional qualifications. Ignore names, contact details and demographics.
 For JD drafts or a resume alone set fit to null. Do not invent candidate experience.
 - "skills": array of {"name":"Kubernetes","aliases":["K8s"]}. Discover previously unknown
 concrete technologies, protocols, tools or technical methods literally present in the input.
 Include established alternate spellings and acronyms, even if absent from the text.
-Use existing canonical names where applicable. Never treat related tools as synonyms.
+Skip known skills unless proposing a new spelling. Use existing canonical names where applicable. Never treat related tools as synonyms.
 Exclude names of people or employers, contact data, credentials, job titles and soft skills.
-- "recommendations": up to three specific improvements based on evidence and JD gaps.
 """
 
 
 class Finding(BaseModel):
     section: str
     score: int = Field(ge=0, le=100)
-    strength: str
-    improvement: str
 
 
 class Skill(BaseModel):
@@ -45,16 +40,13 @@ class Skill(BaseModel):
 
 class RoleFit(BaseModel):
     verdict: Literal["Strong fit", "Partial fit", "Weak fit", "Insufficient evidence"]
-    reason: str = Field(min_length=1)
     gaps: list[str]
 
 
 class Review(BaseModel):
-    summary: str = Field(min_length=1)
     fit: RoleFit | None = None
     sections: list[Finding] = Field(default_factory=list)
     skills: list[Skill] = Field(default_factory=list, max_length=100)
-    recommendations: list[str] = Field(default_factory=list)
 
 
 # Limit vocabulary entries to short terms, excluding addresses, URLs and arbitrary prose.

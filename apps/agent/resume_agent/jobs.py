@@ -3,7 +3,7 @@ import asyncio
 import logging
 import secrets
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from time import monotonic
 
@@ -47,11 +47,27 @@ class JobQueue:
     def __init__(self):
         self.pending = asyncio.Queue(maxsize=24)
         self.jobs = {}
+        self.reserved = 0
+
+    # Count in-flight subscription writes against both queue limits.
+    def check_capacity(self, revision=False):
+        if (self.pending.qsize() + self.reserved >= self.pending.maxsize
+                or (not revision and len(self.jobs) + self.reserved >= 100)):
+            raise HTTPException(429, "Queue full. Please try again later.")
+
+    # Release before synchronous submit, or on a failed contact write.
+    @contextmanager
+    def reserve(self):
+        self.check_capacity()
+        self.reserved += 1
+        try:
+            yield
+        finally:
+            self.reserved -= 1
 
     # Reserve a private identifier or enqueue a new revision of an existing draft.
     def submit(self, body, token=None, instruction=""):
-        if self.pending.full() or (not token and len(self.jobs) >= 100):
-            raise HTTPException(429, "Queue full. Please try again later.")
+        self.check_capacity(revision=bool(token))
         if token:
             job = self.get(token)
             if not job.pdf or job.status in ("queued", "processing"):

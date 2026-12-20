@@ -1,5 +1,7 @@
 """Compare actual rendered source lines, independently of the model's edit description."""
 from collections import Counter
+from difflib import SequenceMatcher
+import re
 
 
 # Use an occurrence number to keep repeated headings separate.
@@ -11,6 +13,17 @@ def indexed(sections):
         seen[title] += 1
         result[title, seen[title]] = section["lines"]
     return result
+
+
+# Keep shared words visible while emphasizing only changed spans in a line.
+def word_diff(before, after):
+    left, right = (re.findall(r"\w+|\s+|[^\w\s]", text) for text in (before, after))
+    parts = {"before": [], "after": []}
+    for tag, i, j, k, end in SequenceMatcher(None, left, right).get_opcodes():
+        for side, tokens in (("before", left[i:j]), ("after", right[k:end])):
+            if tokens:
+                parts[side].append({"text": "".join(tokens), "changed": tag != "equal"})
+    return parts
 
 
 # Match identical lines first so reordered bullets are never reported as new claims.
@@ -28,12 +41,29 @@ def changes(before, after):
         if left == right:
             continue
         title = key[0] if key[1] == 1 else f"{key[0]} ({key[1]})"
-        if Counter(left) == Counter(right):
-            kind = "Reordered"
-        else:
-            previous, current = Counter(left), Counter(right)
-            left = list((previous - current).elements())
-            right = list((current - previous).elements())
-            kind = "Changed" if left and right else "Added" if right else "Removed"
-        items.append({"title": title, "kind": kind, "before": left, "after": right})
+        previous, current = Counter(left), Counter(right)
+        common = previous & current
+
+        # Preserve original line order even when a section contains duplicates.
+        def partition(lines):
+            remaining = common.copy()
+            shared, unique = [], []
+            for line in lines:
+                if remaining[line]:
+                    remaining[line] -= 1
+                    shared.append(line)
+                else:
+                    unique.append(line)
+            return shared, unique
+
+        original, removed = partition(left)
+        revised, added = partition(right)
+        if original != revised:
+            items.append({"title": title, "kind": "Reordered", "before": original, "after": revised})
+        if removed or added:
+            kind = "Changed" if removed and added else "Added" if added else "Removed"
+            item = {"title": title, "kind": kind, "before": removed, "after": added}
+            if len(removed) == len(added) == 1:
+                item["spans"] = word_diff(removed[0], added[0])
+            items.append(item)
     return items

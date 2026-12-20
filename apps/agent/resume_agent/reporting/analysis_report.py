@@ -31,7 +31,6 @@ async def analyze(state):
             evidence.setdefault(skill, []).append(line.strip())
     report = {
         "subject": "candidate" if candidate else "jd_draft",
-        "summary": review.summary,
         "fit": review.fit.model_dump() if alignment and review.fit else None,
         "changes": changes(state.get("baseline", []), state["prior"]),
         "comparison": "previous version" if state.get("instruction") else (
@@ -39,7 +38,6 @@ async def analyze(state):
         "judge_attempts": state["attempts"],
         "ai_evaluated": bool(review.sections),
         "sections": [item.model_dump() for item in review.sections],
-        "recommendations": review.recommendations,
         "alignment": alignment,
         "skills": sorted(evidence),
         "evidence": evidence,

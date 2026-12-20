@@ -2,7 +2,9 @@ import json
 import logging
 import asyncio
 import re
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from typing import Annotated
+import sqlite3
 from fastapi import Header, Request as WebRequest
 from fastapi.staticfiles import StaticFiles
 from resume_agent.jobs import JobQueue, subscribe
@@ -47,7 +49,7 @@ async def generate(body: Request):
 
 
 # Expose live node completion to the queue without changing the direct API.
-async def run_agent(body, job=None, instruction=""):
+async def run_agent(body, job=None, instruction="", progress=None):
     inputs = {"request": body}
     if instruction:
         inputs.update(prior=job.sections, instruction=instruction)
@@ -60,6 +62,8 @@ async def run_agent(body, job=None, instruction=""):
         async for update in agent.astream(inputs, stream_mode="updates"):
             for node, values in update.items():
                 steps.append(node)
+                if progress is not None:
+                    progress.put_nowait(node)
                 logging.getLogger("uvicorn.error").info("LangGraph completed %s", node)
                 if job:
                     job.stage = {"parse": "Matching your experience", "draft_from_jd": "Reviewing the draft",
@@ -68,7 +72,7 @@ async def run_agent(body, job=None, instruction=""):
                 if node == "render":
                     sections = values["prior"]
                 if node == "revise":
-                    change = values["change"]
+                    change = values["clarification"]
                 if node == "analyze":
                     result = values["result"]
         if not result or not any(call["purpose"] == "resume review" for call in calls):
@@ -83,7 +87,7 @@ async def run_agent(body, job=None, instruction=""):
 
 # Validate the upload and dispatch it to the matching text parser.
 @app.post("/ingest")
-def ingest(file: UploadFile, password: str | None = Form(None)):
+def ingest(file: UploadFile, password: Annotated[str | None, Form()] = None):
     if (file.content_type or "").startswith("image/"):
         raise HTTPException(415, "Image uploads are unsupported")
     data = file.file.read(20 * 1024 * 1024 + 1)
@@ -114,25 +118,58 @@ class Chat(BaseModel):
 # Stream an existing resume through the draft workflow.
 @app.post("/chat")
 async def chat(body: Chat):
-    result = await generate(Request(resume=body.message, jd=body.jd))
+    request = Request(resume=body.message, jd=body.jd)
 
-    # Send draft lines followed by the completion event.
+    # Publish real graph progress and release draft text only after verified review.
     async def events():
-        for line in result["text"].splitlines(keepends=True):
-            yield "data: " + json.dumps({"type": "token", "text": line}) + "\n\n"
-        yield 'data: {"type":"done"}\n\n'
+        progress = asyncio.Queue()
+
+        # Wake the stream on completion, including errors before the first node.
+        async def produce():
+            try:
+                return await run_agent(request, progress=progress)
+            finally:
+                progress.put_nowait(None)
+
+        task = asyncio.create_task(produce())
+        try:
+            yield 'data: {"type":"progress","stage":"started"}\n\n'
+            while (node := await progress.get()) is not None:
+                yield "data: " + json.dumps({"type": "progress", "stage": node}) + "\n\n"
+            result, _, _ = await task
+            for line in result["text"].splitlines(keepends=True):
+                yield "data: " + json.dumps({"type": "token", "text": line}) + "\n\n"
+            yield 'data: {"type":"done"}\n\n'
+        except HTTPException as error:
+            yield "data: " + json.dumps({"type": "error", "status": error.status_code,
+                                        "detail": error.detail}) + "\n\n"
+        except Exception:
+            logging.error("Chat generation failed")
+            yield 'data: {"type":"error","detail":"Generation failed"}\n\n'
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await task
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+# Apply the same rendering errors to PDF and ZIP downloads.
+async def render_draft(draft):
+    try:
+        return await run_in_threadpool(render_pdf, draft["document"])
+    except ValueError as error:
+        raise HTTPException(422, "Could not create a readable resume") from error
+    except Exception as error:
+        logging.error("PDF rendering failed: %s", type(error).__name__)
+        raise HTTPException(503, "PDF rendering unavailable") from error
 
 
 # Generate a PDF from the same validated source and ranking used for text drafts.
 @app.post("/generate/pdf")
 async def generate_pdf(body: Request):
     draft = await generate(body)
-    try:
-        data, pages = await run_in_threadpool(render_pdf, draft["document"])
-    except ValueError as error:
-        raise HTTPException(422, "Could not create a readable resume") from error
+    data, pages = await render_draft(draft)
     return Response(data, media_type="application/pdf", headers={
         "Content-Disposition": 'attachment; filename="resume.pdf"',
         "Cache-Control": "no-store",
@@ -155,7 +192,7 @@ async def generate_report(body: Request):
 @app.post("/generate/bundle")
 async def generate_bundle(body: Request):
     draft = await generate(body)
-    data, pages = await run_in_threadpool(render_pdf, draft["document"])
+    data, pages = await render_draft(draft)
     output = BytesIO()
     with ZipFile(output, "w") as bundle:
         bundle.writestr("resume.pdf", data)
@@ -216,8 +253,14 @@ async def enqueue(request: WebRequest, jd: str = Form(""), resume: str = Form(""
         if (channel not in patterns or len(contact) > 254 or not re.fullmatch(patterns[channel], contact)
                 or topic not in ("roadmap", "jobs", "guidance")):
             raise HTTPException(422, "Check your contact details and preferred updates.")
-        await run_in_threadpool(subscribe, channel, contact, topic)
-    return {"token": request.app.state.queue.submit(body)}
+    queue = request.app.state.queue
+    if consent:
+        with queue.reserve():
+            try:
+                await run_in_threadpool(subscribe, channel, contact, topic)
+            except (OSError, sqlite3.Error) as error:
+                raise HTTPException(503, "Could not save contact preferences.") from error
+    return {"token": queue.submit(body)}
 
 
 # Keep the access token out of URLs and server access logs.
@@ -228,7 +271,7 @@ def current(request: WebRequest, token: str = Header(alias="X-Draft-Key")):
     if job.status in ("ready", "failed") and job.document:
         payload.update(document=job.document, note=job.note, execution=job.report["execution"],
                        review={key: job.report[key] for key in (
-                           "subject", "summary", "fit", "alignment", "sections", "recommendations",
+                           "subject", "skills", "fit", "alignment", "sections",
                            "changes", "comparison")})
     return Response(json.dumps(payload), media_type="application/json", headers={"Cache-Control": "no-store"})
 

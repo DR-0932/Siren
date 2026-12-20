@@ -724,98 +724,21 @@ pre {
   border-radius: 14px;
   padding: 20px;
 }
-.insights .eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.11em;
-  color: var(--gray);
-  font-size: 11px;
-  font-weight: 700;
-}
-.insights h2 {
-  font:
-    normal 31px/1.1 Georgia,
-    serif;
-  letter-spacing: -1px;
-  margin: 4px 0 0;
-}
 .insights h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
 }
 .insights p {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
 }
-.insights .hint {
-  font-size: 13px;
-  color: var(--gray);
-  margin-top: 5px;
-}
-.insights ul,
-.insights ol {
-  margin: 8px 0 0;
-  padding-left: 19px;
-}
-.insights li + li {
-  margin-top: 7px;
-}
-.ring {
-  background: conic-gradient(#191919 var(--coverage), #e8e8e4 0);
-  width: 66px;
-  height: 66px;
-  flex: none;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.ring b {
-  background: white;
-  border-radius: 50%;
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-}
-.metrics summary {
-  font-weight: 600;
-  padding: 12px 0 0;
-}
-.role-card h3 {
-  border-top: 1px solid #ddd;
-  padding-top: 15px;
-  margin-top: 16px;
-}
-.overview .link {
-  margin-top: 14px;
+.review-body {
+  overflow-wrap: anywhere;
 }
 .finding,
 .diff {
-  border-top: 1px solid #e1e1df;
-  margin-top: 12px;
-}
-.finding + .finding,
-.diff + .diff {
-  margin-top: 0;
-}
-.finding summary,
-.diff summary {
-  list-style: none;
-  position: relative;
-  padding-right: 23px;
-}
-.insights summary::-webkit-details-marker {
-  display: none;
-}
-.finding summary:after,
-.diff summary:after {
-  content: "+";
-  position: absolute;
-  right: 0;
-  top: 12px;
-  font-size: 18px;
-}
-.insights details[open]:not(.metrics) summary:after {
-  content: "−";
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
 }
 .finding .row span {
   white-space: nowrap;
@@ -834,26 +757,40 @@ pre {
   height: 100%;
   background: #222;
 }
-.finding p {
-  margin: 3px 0 14px;
-  color: #50504d;
-}
-.diff summary span {
+.diff .kind {
   font-size: 12px;
-  background: #eee;
-  padding: 4px 7px;
-  border-radius: 5px;
-  margin-right: 9px;
+  color: var(--gray);
+  margin-left: 8px;
 }
-.diff p {
-  margin: 4px 0 12px;
-  font-size: 13px;
-  padding-left: 10px;
-  border-left: 2px solid #333;
+.diff .before,
+.diff .after {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.diff strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
 }
 .diff .before {
-  color: #62625f;
-  border-color: #c9c9c6;
+  background: #fff1ee;
+  color: #762b22;
+}
+.diff .after {
+  background: #ebf8ef;
+  color: #175333;
+}
+.diff del {
+  background: #ffcec6;
+}
+.diff ins {
+  background: #bdeccd;
+}
+.diff div + div {
+  margin-top: 5px;
 }
 #note:empty {
   display: none;
@@ -900,23 +837,6 @@ pre {
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 20px;
-}
-.metric {
-  text-align: center;
-  font-size: 11px;
-  color: var(--gray);
-}
-.metric .ring {
-  color: #191919;
-  margin-bottom: 3px;
-}
-.key-score {
-  font-size: 13px;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.key-score b {
-  white-space: nowrap;
 }
 @media (max-width: 480px) {
   .switcher button {

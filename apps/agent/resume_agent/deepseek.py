@@ -2,6 +2,7 @@
 from contextvars import ContextVar
 import logging
 import os
+from time import monotonic
 
 import httpx
 from dotenv import dotenv_values
@@ -28,11 +29,14 @@ async def complete(messages, purpose, timeout=55):
         raise DeepSeekError("Set DEEPSEEK_API_KEY in apps/agent/.env.", 503)
     model = os.getenv("DEEPSEEK_MODEL") or env.get("DEEPSEEK_MODEL") or "deepseek-flash"
     logger.info("DeepSeek %s started, model=%s", purpose, model)
+    started = monotonic()
+    limits = httpx.Timeout(timeout, connect=min(8, timeout), pool=min(5, timeout))
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(timeout=limits) as client:
             response = await client.post("https://api.deepseek.com/chat/completions",
                 headers={"Authorization": f"Bearer {key.strip()}"},
-                json={"model": model, "response_format": {"type": "json_object"}, "messages": messages})
+                json={"model": model, "thinking": {"type": "disabled"},
+                      "response_format": {"type": "json_object"}, "messages": messages})
             response.raise_for_status()
     except httpx.HTTPStatusError as error:
         status = error.response.status_code
@@ -41,7 +45,12 @@ async def complete(messages, purpose, timeout=55):
                 429: "Rate limited. Retry later.", 400: "Check the model and request settings."}
         raise DeepSeekError(f"DeepSeek returned HTTP {status}. {hint.get(status, 'Check the provider settings.')}") from error
     except httpx.TimeoutException as error:
-        raise DeepSeekError("DeepSeek timed out. Please retry.", 504) from error
+        elapsed = monotonic() - started
+        phase = type(error).__name__.removesuffix("Timeout").lower() or "request"
+        logger.warning("DeepSeek %s %s timeout after %.1fs", purpose, phase, elapsed)
+        raise DeepSeekError(
+            f"DeepSeek {purpose} timed out after {elapsed:.1f}s ({phase}). Please retry.", 504
+        ) from error
     except httpx.HTTPError as error:
         raise DeepSeekError("Cannot reach DeepSeek. Check network connectivity.") from error
     data = response.json()
@@ -50,8 +59,9 @@ async def complete(messages, purpose, timeout=55):
     content = data["choices"][0]["message"]["content"]
     if not all(isinstance(data.get(k), str) and data[k].strip() for k in ("id", "model")):
         raise DeepSeekError("Missing DeepSeek response ID or model. No PDF generated.")
-    logger.info("DeepSeek %s HTTP %s, completion=%s", purpose, response.status_code, data["id"])
+    seconds = round(monotonic() - started, 2)
+    logger.info("DeepSeek %s HTTP %s in %.2fs, completion=%s", purpose, response.status_code, seconds, data["id"])
     calls = receipts.get()
     if calls is not None:
-        calls.append({"purpose": purpose, "id": data["id"], "model": data["model"]})
+        calls.append({"purpose": purpose, "id": data["id"], "model": data["model"], "seconds": seconds})
     return content

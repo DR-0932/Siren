@@ -299,13 +299,11 @@ async function watch() {
     $(".desk").hidden = $(".dock").hidden = false;
     $("#waiting").hidden = true;
     $("#version").textContent = "Resume  /  Version " + job.version;
-    $("#note").textContent =
-      job.error ||
-      (job.note ? "Revision complete. See Changes for details." : "");
+    $("#note").textContent = job.error || "";
     $("#receipt pre").textContent = [
       job.execution.steps.join(" → "),
       ...job.execution.deepseek.map(
-        (c) => c.purpose + " · " + c.model + " · " + c.id,
+        (c) => c.purpose + (c.seconds != null ? " · " + c.seconds + "s" : "") + " · " + c.model + " · " + c.id,
       ),
     ].join("\n");
     if (job.error || job.note)
