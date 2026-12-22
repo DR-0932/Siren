@@ -1,4 +1,5 @@
 """Compare actual rendered source lines, independently of the model's edit description."""
+
 from collections import Counter
 from difflib import SequenceMatcher
 import re
@@ -33,9 +34,14 @@ def changes(before, after):
     earlier = [key for key in old if key in new and key[0] != "Header"]
     later = [key for key in new if key in old and key[0] != "Header"]
     if earlier != later:
-        items.append({"title": "Section order", "kind": "Reordered",
-                      "before": [" → ".join(k[0] for k in earlier)],
-                      "after": [" → ".join(k[0] for k in later)]})
+        items.append(
+            {
+                "title": "Section order",
+                "kind": "Reordered",
+                "before": [" → ".join(k[0] for k in earlier)],
+                "after": [" → ".join(k[0] for k in later)],
+            }
+        )
     for key in dict.fromkeys([*new, *old]):
         left, right = old.get(key, []), new.get(key, [])
         if left == right:
@@ -59,7 +65,9 @@ def changes(before, after):
         original, removed = partition(left)
         revised, added = partition(right)
         if original != revised:
-            items.append({"title": title, "kind": "Reordered", "before": original, "after": revised})
+            items.append(
+                {"title": title, "kind": "Reordered", "before": original, "after": revised}
+            )
         if removed or added:
             kind = "Changed" if removed and added else "Added" if added else "Removed"
             item = {"title": title, "kind": kind, "before": removed, "after": added}
@@ -67,3 +75,24 @@ def changes(before, after):
                 item["spans"] = word_diff(removed[0], added[0])
             items.append(item)
     return items
+
+
+# Mirror the preview's header, heading and row order so edits have stable DOM anchors.
+def preview_lines(document):
+    yield from document["header"]
+    for section in document["sections"]:
+        if section["title"]:
+            yield section["title"]
+        for row in section["rows"]:
+            label = f"{row['label']}: " if row.get("label") else ""
+            yield (label + row["text"] + " " + row.get("right", "")).strip()
+
+
+# Attach deleted lines to the next visible row, or to the end of the paper.
+def inline_changes(before, after):
+    old, new = list(preview_lines(before)), list(preview_lines(after))
+    return [
+        {"start": start, "end": end, "previous": old[i:j]}
+        for tag, i, j, start, end in SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+        if tag != "equal"
+    ]

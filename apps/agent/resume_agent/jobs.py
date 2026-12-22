@@ -1,4 +1,5 @@
 """Single-process work queue with short-lived private resume drafts."""
+
 import asyncio
 import logging
 import secrets
@@ -10,9 +11,10 @@ from time import monotonic
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
 
-from resume_agent.orchestration.workflow import Request
+from resume_agent.reporting.changes import inline_changes
+from resume_agent.orchestration.workflow import Request, parse
 from resume_agent.paths import ROOT
-from resume_agent.rendering.resume_pdf import render_pdf
+from resume_agent.rendering.resume_pdf import build_document, render_pdf
 
 
 # Store only the opted-in contact, topic and consent time, separately from resume data.
@@ -23,8 +25,10 @@ def subscribe(channel, contact, topic):
         db.execute("""CREATE TABLE IF NOT EXISTS subscriptions (
             channel TEXT, contact TEXT, topic TEXT, consented_at TEXT,
             PRIMARY KEY(channel, contact))""")
-        db.execute("INSERT OR REPLACE INTO subscriptions VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
-                   (channel, contact, topic))
+        db.execute(
+            "INSERT OR REPLACE INTO subscriptions VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+            (channel, contact, topic),
+        )
 
 
 @dataclass
@@ -36,6 +40,7 @@ class Job:
     document: dict | None = None
     pdf: bytes | None = None
     report: dict | None = None
+    inline_changes: list = field(default_factory=list)
     version: int = 0
     note: str = ""
     error: str = ""
@@ -51,8 +56,9 @@ class JobQueue:
 
     # Count in-flight subscription writes against both queue limits.
     def check_capacity(self, revision=False):
-        if (self.pending.qsize() + self.reserved >= self.pending.maxsize
-                or (not revision and len(self.jobs) + self.reserved >= 100)):
+        if self.pending.qsize() + self.reserved >= self.pending.maxsize or (
+            not revision and len(self.jobs) + self.reserved >= 100
+        ):
             raise HTTPException(429, "Queue full. Please try again later.")
 
     # Release before synchronous submit, or on a failed contact write.
@@ -106,6 +112,11 @@ class JobQueue:
                     draft, sections, change = await run(job.body, job, instruction)
                     job.stage = "Preparing the PDF"
                     pdf, _ = await run_in_threadpool(render_pdf, draft["document"])
+                previous = job.document
+                if previous is None and job.body.resume:
+                    source = parse({"request": job.body})["sections"]
+                    previous = build_document(source, range(1, len(source)), [])
+                job.inline_changes = inline_changes(previous, draft["document"]) if previous else []
                 job.pdf, job.document, job.sections = pdf, draft["document"], sections
                 job.report, job.note = draft["report"], change
                 job.version += 1
