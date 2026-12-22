@@ -1,4 +1,5 @@
 import { collectDrafts } from "./routes/jobs.ts";
+import { sendReminders } from "./reminders.ts";
 import { createPrismaClient } from "@repo/db";
 import { createApp } from "./app.ts";
 
@@ -12,6 +13,7 @@ createApp(db, JWT_SECRET).listen(Number(PORT ?? 3002));
 async function backgroundWork() {
   try {
     await collectDrafts(db);
+    await sendReminders(db);
   } catch {
     console.warn("Background work will retry");
   } finally {

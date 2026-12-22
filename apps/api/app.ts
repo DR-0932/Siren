@@ -1,3 +1,4 @@
+import { reminderRoutes } from "./reminders.ts";
 import { jobRoutes } from "./routes/jobs.ts";
 import express, {
   type Request,
@@ -29,6 +30,7 @@ export function createApp(db: PrismaClient, secret: string) {
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/auth", authRoutes(db, secret));
   app.use("/jobs", jobRoutes(db, secret));
+  app.use("/reminders", reminderRoutes(db, secret));
   app.use(handleError);
   return app;
 }
