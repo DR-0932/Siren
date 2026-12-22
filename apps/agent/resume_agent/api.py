@@ -1,4 +1,6 @@
 import json
+import os
+import secrets
 import logging
 import asyncio
 import re
@@ -6,14 +8,12 @@ from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 import sqlite3
 from fastapi import Header, Request as WebRequest
-from fastapi.staticfiles import StaticFiles
 from resume_agent.jobs import JobQueue, subscribe
 from zipfile import ZipFile
 from io import BytesIO
 
-from resume_agent.paths import ROOT
 from fastapi import FastAPI, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from resume_agent.rendering.resume_pdf import render_pdf
 from pydantic import BaseModel, Field, ValidationError
@@ -23,6 +23,7 @@ from resume_agent.parsing.spacing import measure_spacing
 from resume_agent.parsing.docx_parser import parse_docx
 from resume_agent.deepseek import DeepSeekError, receipts
 from resume_agent.orchestration.workflow import Request, agent
+
 
 # Start and stop queue workers with the FastAPI application.
 @asynccontextmanager
@@ -37,8 +38,17 @@ async def lifespan(app):
         await asyncio.gather(*workers, return_exceptions=True)
 
 
-app = FastAPI(lifespan=lifespan)
-app.mount("/assets", StaticFiles(directory=ROOT / "resume_agent/frontend"), name="assets")
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+# Only the authenticated Express gateway may retrieve or generate real output.
+@app.middleware("http")
+async def require_gateway(request: WebRequest, call_next):
+    expected = os.getenv("AGENT_SERVICE_KEY", "")
+    received = request.headers.get("x-agent-service-key", "")
+    if len(expected) < 32 or not secrets.compare_digest(received.encode(), expected.encode()):
+        return Response(status_code=403)
+    return await call_next(request)
 
 
 # Run the resume workflow and return the reviewed draft.
@@ -66,9 +76,14 @@ async def run_agent(body, job=None, instruction="", progress=None):
                     progress.put_nowait(node)
                 logging.getLogger("uvicorn.error").info("LangGraph completed %s", node)
                 if job:
-                    job.stage = {"parse": "Matching your experience", "draft_from_jd": "Reviewing the draft",
-                                 "evaluate": "Reviewing your resume", "propose": "Checking the section order",
-                                 "render": "Checking skills and matches", "revise": "Reviewing your changes"}.get(node, job.stage)
+                    job.stage = {
+                        "parse": "Matching your experience",
+                        "draft_from_jd": "Reviewing the draft",
+                        "evaluate": "Reviewing your resume",
+                        "propose": "Checking the section order",
+                        "render": "Checking skills and matches",
+                        "revise": "Reviewing your changes",
+                    }.get(node, job.stage)
                 if node == "render":
                     sections = values["prior"]
                 if node == "revise":
@@ -141,8 +156,11 @@ async def chat(body: Chat):
                 yield "data: " + json.dumps({"type": "token", "text": line}) + "\n\n"
             yield 'data: {"type":"done"}\n\n'
         except HTTPException as error:
-            yield "data: " + json.dumps({"type": "error", "status": error.status_code,
-                                        "detail": error.detail}) + "\n\n"
+            yield (
+                "data: "
+                + json.dumps({"type": "error", "status": error.status_code, "detail": error.detail})
+                + "\n\n"
+            )
         except Exception:
             logging.error("Chat generation failed")
             yield 'data: {"type":"error","detail":"Generation failed"}\n\n'
@@ -170,22 +188,31 @@ async def render_draft(draft):
 async def generate_pdf(body: Request):
     draft = await generate(body)
     data, pages = await render_draft(draft)
-    return Response(data, media_type="application/pdf", headers={
-        "Content-Disposition": 'attachment; filename="resume.pdf"',
-        "Cache-Control": "no-store",
-        "X-Page-Count": str(pages),
-        "X-Resume-Mode": "model",
-        "X-Agent-Execution": json.dumps(draft["report"]["execution"]),
-    })
+    return Response(
+        data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="resume.pdf"',
+            "Cache-Control": "no-store",
+            "X-Page-Count": str(pages),
+            "X-Resume-Mode": "model",
+            "X-Agent-Execution": json.dumps(draft["report"]["execution"]),
+        },
+    )
 
 
 # Download the exact report for this generation without shared output filenames.
 @app.post("/generate/report")
 async def generate_report(body: Request):
     draft = await generate(body)
-    return Response(json.dumps(draft["report"], indent=2), media_type="application/json",
-                    headers={"Content-Disposition": 'attachment; filename="report.json"',
-                             "Cache-Control": "no-store"})
+    return Response(
+        json.dumps(draft["report"], indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="report.json"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # Produce both artifacts from one agent invocation so scores describe the same draft.
@@ -197,46 +224,29 @@ async def generate_bundle(body: Request):
     with ZipFile(output, "w") as bundle:
         bundle.writestr("resume.pdf", data)
         bundle.writestr("report.json", json.dumps({**draft["report"], "pages": pages}, indent=2))
-    return Response(output.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": 'attachment; filename="resume.zip"',
-                             "Cache-Control": "no-store"})
-
-
-# Serve the resume form from the agent so no separate frontend server is required.
-@app.get("/workspace", include_in_schema=False)
-@app.get("/", include_in_schema=False)
-def index():
-    return FileResponse(ROOT / "resume_agent" / "frontend" / "index.html")
-
-
-# Adapt the browser form to the same ingestion and PDF workflow as the JSON API.
-@app.post("/run", include_in_schema=False)
-async def run_form(jd: str = Form(""), resume: str = Form(""), file: UploadFile | None = None):
-    try:
-        if file and file.filename:
-            if resume.strip():
-                return PlainTextResponse("Either paste a resume or upload one, not both.", 400)
-            parsed = await run_in_threadpool(ingest, file)
-            resume = parsed["text"]
-        if not (jd.strip() or resume.strip()):
-            return PlainTextResponse("Provide a job description or resume.", 400)
-        body = Request(jd=jd, resume=resume)
-    except ValidationError:
-        return PlainTextResponse("Limit the JD to 20,000 characters and the resume to 50,000.", 422)
-    except HTTPException as error:
-        return PlainTextResponse(error.detail, error.status_code)
-    try:
-        return await generate_pdf(body)
-    except HTTPException as error:
-        return PlainTextResponse(error.detail, error.status_code)
+    return Response(
+        output.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="resume.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # Accept either pasted text or one upload per field, then return immediately after enqueueing.
 @app.post("/jobs", status_code=202)
-async def enqueue(request: WebRequest, jd: str = Form(""), resume: str = Form(""),
-                  file: UploadFile | None = None, jd_file: UploadFile | None = None,
-                  consent: bool = Form(False), channel: str = Form(""),
-                  contact: str = Form(""), topic: str = Form("")):
+async def enqueue(
+    request: WebRequest,
+    jd: str = Form(""),
+    resume: str = Form(""),
+    file: UploadFile | None = None,
+    jd_file: UploadFile | None = None,
+    consent: bool = Form(False),
+    channel: str = Form(""),
+    contact: str = Form(""),
+    topic: str = Form(""),
+):
     if (file and file.filename and resume.strip()) or (jd_file and jd_file.filename and jd.strip()):
         raise HTTPException(400, "Use either a file or text for each input.")
     if file and file.filename:
@@ -246,12 +256,18 @@ async def enqueue(request: WebRequest, jd: str = Form(""), resume: str = Form(""
     try:
         body = Request(resume=resume, jd=jd)
     except ValidationError:
-        raise HTTPException(422, "Add a resume (up to 50,000 characters) or job description (up to 20,000).")
+        raise HTTPException(
+            422, "Add a resume (up to 50,000 characters) or job description (up to 20,000)."
+        )
     if consent:
         contact = contact.strip()
         patterns = {"email": r"[^@\s]+@[^@\s]+\.[^@\s]+", "whatsapp": r"\+[1-9]\d{7,14}"}
-        if (channel not in patterns or len(contact) > 254 or not re.fullmatch(patterns[channel], contact)
-                or topic not in ("roadmap", "jobs", "guidance")):
+        if (
+            channel not in patterns
+            or len(contact) > 254
+            or not re.fullmatch(patterns[channel], contact)
+            or topic not in ("roadmap", "jobs", "guidance")
+        ):
             raise HTTPException(422, "Check your contact details and preferred updates.")
     queue = request.app.state.queue
     if consent:
@@ -269,11 +285,27 @@ def current(request: WebRequest, token: str = Header(alias="X-Draft-Key")):
     job = request.app.state.queue.get(token)
     payload = {"status": job.status, "stage": job.stage, "error": job.error, "version": job.version}
     if job.status in ("ready", "failed") and job.document:
-        payload.update(document=job.document, note=job.note, execution=job.report["execution"],
-                       review={key: job.report[key] for key in (
-                           "subject", "skills", "fit", "alignment", "sections",
-                           "changes", "comparison")})
-    return Response(json.dumps(payload), media_type="application/json", headers={"Cache-Control": "no-store"})
+        payload.update(
+            document=job.document,
+            inlineChanges=job.inline_changes,
+            note=job.note,
+            execution=job.report["execution"],
+            review={
+                key: job.report[key]
+                for key in (
+                    "subject",
+                    "skills",
+                    "fit",
+                    "alignment",
+                    "sections",
+                    "changes",
+                    "comparison",
+                )
+            },
+        )
+    return Response(
+        json.dumps(payload), media_type="application/json", headers={"Cache-Control": "no-store"}
+    )
 
 
 class Revision(BaseModel):
@@ -294,5 +326,11 @@ def download_job(request: WebRequest, kind: str, token: str = Header(alias="X-Dr
     if not job.pdf or kind not in ("pdf", "json"):
         raise HTTPException(404, "Download unavailable.")
     data = job.pdf if kind == "pdf" else json.dumps(job.report, indent=2)
-    return Response(data, media_type="application/" + kind, headers={
-        "Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="resume.{kind}"'})
+    return Response(
+        data,
+        media_type="application/" + kind,
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="resume.{kind}"',
+        },
+    )

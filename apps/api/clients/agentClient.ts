@@ -7,7 +7,10 @@ async function requestAgent(
   const url = process.env.AGENT_URL ?? "http://127.0.0.1:8000";
   const response = await fetch(new URL(path, url), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Agent-Service-Key": process.env.AGENT_SERVICE_KEY ?? "",
+    },
     body: JSON.stringify(input),
     signal,
   });
@@ -16,12 +19,18 @@ async function requestAgent(
 }
 
 // Return structured candidate data and alignment scores.
-export async function generateResume(input: { resume?: string; jd?: string }, signal?: AbortSignal) {
+export async function generateResume(
+  input: { resume?: string; jd?: string },
+  signal?: AbortSignal,
+) {
   return (await requestAgent("/generate", input, signal)).json();
 }
 
 // Preserve binary response headers and stream the PDF to the caller.
-export function generateResumePdf(input: { resume?: string; jd?: string }, signal?: AbortSignal) {
+export function generateResumePdf(
+  input: { resume?: string; jd?: string },
+  signal?: AbortSignal,
+) {
   return requestAgent("/generate/pdf", input, signal);
 }
 
@@ -31,5 +40,9 @@ export function generateResumeReport(
   includePdf = false,
   signal?: AbortSignal,
 ) {
-  return requestAgent(includePdf ? "/generate/bundle" : "/generate/report", input, signal);
+  return requestAgent(
+    includePdf ? "/generate/bundle" : "/generate/report",
+    input,
+    signal,
+  );
 }
