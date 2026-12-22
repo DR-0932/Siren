@@ -1,5 +1,6 @@
 import { type JSX } from "react";
 
+// Open the linked resource in a separate tab.
 export function Card({
   className,
   title,

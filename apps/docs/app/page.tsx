@@ -7,7 +7,8 @@ type Props = Omit<ImageProps, "src"> & {
   srcDark: string;
 };
 
-const ThemeImage = (props: Props) => {
+// Let the theme stylesheet choose the visible logo.
+function ThemeImage(props: Props) {
   const { srcLight, srcDark, ...rest } = props;
 
   return (
@@ -16,8 +17,9 @@ const ThemeImage = (props: Props) => {
       <Image {...rest} src={srcDark} className="imgDark" />
     </>
   );
-};
+}
 
+// Render the starter page with links to workspace resources.
 export default function Home() {
   return (
     <div className={styles.page}>
