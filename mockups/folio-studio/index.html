@@ -8,7 +8,7 @@
     />
     <title>Folio Studio — Resume builder</title>
     <link rel="stylesheet" href="/assets/style.css" />
-    <link rel="stylesheet" href="/assets/studio.css">
+    <link rel="stylesheet" href="/assets/studio.css" />
     <script defer src="/assets/review.js"></script>
     <script defer src="/assets/app.js"></script>
   </head>
@@ -22,11 +22,20 @@
     >
       <defs>
         <symbol id="mark" viewBox="0 0 32 32">
-          <path fill="currentColor" d="M0 12h4v9H0zm7-7h4v22H7zm7-4h4v30h-4zm7 6h4v18h-4zm7 5h4v9h-4z"/>
+          <path
+            fill="currentColor"
+            d="M0 12h4v9H0zm7-7h4v22H7zm7-4h4v30h-4zm7 6h4v18h-4zm7 5h4v9h-4z"
+          />
         </symbol>
-        <symbol id="clear" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
-        <symbol id="paste" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v5H8zM9 12h6m-6 4h5"/></symbol>
-        <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3v18l15-9z"/></symbol>
+        <symbol id="clear" viewBox="0 0 24 24">
+          <path d="m6 6 12 12m0-12L6 18" />
+        </symbol>
+        <symbol id="paste" viewBox="0 0 24 24">
+          <path d="M8 5H5v16h14V5h-3M8 3h8v5H8zM9 12h6m-6 4h5" />
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path fill="currentColor" stroke="none" d="M5 3v18l15-9z" />
+        </symbol>
         <symbol id="arrow" viewBox="0 0 24 24">
           <path d="M4 12H20M13 5l7 7-7 7" />
         </symbol>
@@ -50,7 +59,9 @@
         <a class="logo" href="/"
           ><svg><use href="#mark" /></svg>Folio<span>Studio</span></a
         >
-        <div class="headtools"><button id="guide" type="button"><span>?</span> How it works</button></div>
+        <div class="headtools">
+          <button id="guide" type="button"><span>?</span> How it works</button>
+        </div>
         <div id="actions" class="row" hidden>
           <button id="report" class="plain" title="Download analysis as JSON">
             Report</button
@@ -64,7 +75,10 @@
       <section class="studio wrap">
         <div class="lead">
           <h1>Fine-tune your resume<span>.</span></h1>
-          <p>Add your resume, a job description, or both. Refine your draft in chat.</p>
+          <p>
+            Add your resume, a job description, or both. Refine your draft in
+            chat.
+          </p>
         </div>
         <form id="builder">
           <div class="machine">
@@ -77,32 +91,76 @@
                   <svg viewBox="0 0 300 142">
                     <defs>
                       <radialGradient id="glow" cx=".5" cy=".82" r=".87">
-                        <stop stop-color="#fff4d0"/><stop offset=".64" stop-color="#e1c596"/><stop offset="1" stop-color="#9f774c"/>
+                        <stop stop-color="#fff4d0" />
+                        <stop offset=".64" stop-color="#e1c596" />
+                        <stop offset="1" stop-color="#9f774c" />
                       </radialGradient>
-                      <linearGradient id="glass" x2=".25" y2="1"><stop stop-color="#fff" stop-opacity=".21"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                      <linearGradient id="glass" x2=".25" y2="1">
+                        <stop stop-color="#fff" stop-opacity=".21" />
+                        <stop offset=".55" stop-color="#fff" stop-opacity="0" />
+                      </linearGradient>
                     </defs>
-                    <rect width="300" height="142" fill="url(#glow)"/>
+                    <rect width="300" height="142" fill="url(#glow)" />
                     <g id="scale"></g>
-                    <text x="150" y="88" font-size="18" text-anchor="middle" font-weight="850" letter-spacing="1.2">INPUT</text>
-                    <text x="150" y="103" text-anchor="middle" font-size="9" letter-spacing="2.4">LEVEL</text>
-                    <path id="needle" d="M148 153 149.5 22 150.5 22 152 153Z" fill="#352318"/>
-                    <path d="M0 0h300v24L0 82Z" fill="url(#glass)"/>
-                    <path d="M106 146Q150 116 194 146Z" fill="#292521"/>
+                    <text
+                      x="150"
+                      y="88"
+                      font-size="18"
+                      text-anchor="middle"
+                      font-weight="850"
+                      letter-spacing="1.2"
+                    >
+                      INPUT
+                    </text>
+                    <text
+                      x="150"
+                      y="103"
+                      text-anchor="middle"
+                      font-size="9"
+                      letter-spacing="2.4"
+                    >
+                      LEVEL
+                    </text>
+                    <path
+                      id="needle"
+                      d="M148 153 149.5 22 150.5 22 152 153Z"
+                      fill="#352318"
+                    />
+                    <path d="M0 0h300v24L0 82Z" fill="url(#glass)" />
+                    <path d="M106 146Q150 116 194 146Z" fill="#292521" />
                   </svg>
                 </div>
-                <div class="readout"><i class="led"></i><span id="signal" role="status">Awaiting input</span></div>
-                <button class="run" type="submit"><svg class="icon"><use href="#play"/></svg>Generate resume</button>
+                <div class="readout">
+                  <i class="led"></i
+                  ><span id="signal" role="status">Awaiting input</span>
+                </div>
+                <button class="run" type="submit">
+                  <svg class="icon"><use href="#play" /></svg>Generate resume
+                </button>
               </div>
             </div>
             <div class="rail">
-              <div class="question"><svg class="icon"><use href="#pen"/></svg><span>No resume yet? <button type="button" class="link" id="ask">Start with a questionnaire</button></span></div>
+              <div class="question">
+                <svg class="icon"><use href="#pen" /></svg
+                ><span
+                  >No resume yet?
+                  <button type="button" class="link" id="ask">
+                    Start with a questionnaire
+                  </button></span
+                >
+              </div>
               <div class="vents" aria-hidden="true"></div>
               <div class="model" aria-hidden="true">FS–01</div>
             </div>
-            <b class="screw tl"></b><b class="screw tr"></b><b class="screw bl"></b><b class="screw br"></b>
+            <b class="screw tl"></b><b class="screw tr"></b
+            ><b class="screw bl"></b><b class="screw br"></b>
           </div>
           <p role="alert" class="error"></p>
-          <div class="subline"><p>Reviewed by DeepSeek. A job description alone creates a draft with blanks.</p>
+          <div class="subline">
+            <p>
+              Reviewed by DeepSeek. A job description alone creates a draft with
+              blanks.
+            </p>
             <details id="updates">
               <summary>Career updates <span>Optional</span></summary>
               <label class="check"
@@ -133,12 +191,35 @@
         </form>
       </section>
       <section class="guide wrap" id="manual">
-        <div><h2>How it works</h2>
-          <article><h3>Add your inputs</h3><p>Drop a file onto either dial, upload a document, or paste your text. If you’re starting fresh, use the questionnaire.</p></article>
-          <article><h3>Review the fit</h3><p>Compare your resume with the role. See section scores, missing skills and exactly what changed.</p></article>
-          <article><h3>Refine your draft</h3><p>Ask for revisions in chat, check your facts and download the finished PDF.</p></article>
+        <div>
+          <h2>How it works</h2>
+          <article>
+            <h3>Add your inputs</h3>
+            <p>
+              Drop a file onto either dial, upload a document, or paste your
+              text. If you’re starting fresh, use the questionnaire.
+            </p>
+          </article>
+          <article>
+            <h3>Review the fit</h3>
+            <p>
+              Compare your resume with the role. See section scores, missing
+              skills and exactly what changed.
+            </p>
+          </article>
+          <article>
+            <h3>Refine your draft</h3>
+            <p>
+              Ask for revisions in chat, check your facts and download the
+              finished PDF.
+            </p>
+          </article>
         </div>
-        <img src="/assets/reference.png" loading="lazy" alt="Headphones resting on an analog mixing console">
+        <img
+          src="/assets/reference.png"
+          loading="lazy"
+          alt="Headphones resting on an analog mixing console"
+        />
       </section>
       <footer>
         <div class="wrap row">

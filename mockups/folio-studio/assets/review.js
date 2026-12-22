@@ -125,7 +125,9 @@ function showReview(data, version) {
     button.onclick = () => selectView(button.dataset.view);
   }
   const wide = window.matchMedia("(min-width:1020px)");
-  wide.onchange = () => {
+
+  // Restore the review when the wider layout can show both panes.
+  wide.onchange = function restoreReview() {
     if (wide.matches && $(".workspace-grid").dataset.view === "resume")
       selectView("review");
   };
