@@ -1,3 +1,4 @@
+import { jobRoutes } from "./routes/jobs.ts";
 import express, {
   type Request,
   type Response,
@@ -27,6 +28,7 @@ export function createApp(db: PrismaClient, secret: string) {
   app.disable("x-powered-by");
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/auth", authRoutes(db, secret));
+  app.use("/jobs", jobRoutes(db, secret));
   app.use(handleError);
   return app;
 }
