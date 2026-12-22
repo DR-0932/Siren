@@ -4,6 +4,8 @@
     "moduleResolution": "bundler",
     "target": "ES2023",
     "strict": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "esModuleInterop": true,
     "ignoreDeprecations": "6.0"
   }

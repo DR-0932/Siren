@@ -6,6 +6,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "ts"
 }
 
 datasource db {
@@ -23,7 +25,20 @@ enum UserStatus {
   DELETED
 }
 
+enum PlanTier {
+  FREE
+  TIER_1
+  TIER_2
+  TIER_3
+  TESTER
+}
+
 model User {
+  tier PlanTier @default(FREE)
+  reminderOptIn Boolean @default(false)
+  reminderDue DateTime?
+  reminderSent DateTime?
+  unsubscribeKey String? @unique
   id            String     @id @default(uuid()) @db.Uuid
   email         String     @unique
   emailVerified DateTime?
@@ -109,6 +124,11 @@ model UserProfile {
 }
 
 model Resume {
+  pdfData Bytes?
+  reportData Bytes?
+  agentKey String? @unique
+  requestKey String?
+  @@unique([userId, requestKey])
   id           String       @id @default(uuid()) @db.Uuid
   userId       String       @db.Uuid
   title        String       // "Resume for AI roles"
