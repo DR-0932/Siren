@@ -6,9 +6,7 @@ deepseek-flash. Process environment settings take priority over .env.
 
 Press Ctrl+C to stop the server.
 
-Open http://127.0.0.1:8000/ and upload a PDF, DOCX or TXT file, or paste your
-candidate details. A JD alone generates a tailored draft with placeholders through the same judge. The agent sends resume sections and the JD
-to DeepSeek. Unsectioned resumes are sent in full. Keep this service private.
+Share a random AGENT_SERVICE_KEY of at least 32 characters with the [Express gateway](../api/README.md). Keep this service private. All browser pages and assets live in [apps/web](../web/README.md). The agent sends resume sections and the job description to DeepSeek. Unsectioned resumes are sent in full.
 
 ## Workflow
 
@@ -20,32 +18,20 @@ The server logs provider status and request ID without printing candidate text.
 
 ## API
 
+All direct requests require the server-only X-Agent-Service-Key header. Never provide the key to browsers. Bind the agent to loopback or a private network.
+
 POST /ingest accepts a multipart file. POST /generate accepts resume, jd or both. Use /generate/pdf for the PDF, /generate/report
-for scoring JSON or /generate/bundle for both. See /docs for schemas.
+for scoring JSON or /generate/bundle for both. Use authenticated GET /openapi.json for schemas.
 
 Curated skills live in resume_agent/scoring/synonyms.json. New spellings are
 verified by DeepSeek and stored locally in data/vocabulary. Keep inputs and
 generated files private.
 
-## Browser workspace
+## Draft jobs
 
-The monochrome Folio interface lives in resume_agent/frontend. Open / to paste or
-upload a JD or resume, or provide questionnaire answers. POST /jobs accepts both
-file and text fields and returns a private draft key. The browser keeps this key in
-sessionStorage and sends it as X-Draft-Key, never as a URL parameter. /workspace
-polls the queue and displays a reflowed version of the PDF content. Downloads
-and the agent activity panel refer to the same completed version.
+POST /jobs accepts multipart inputs and returns a private token for the gateway. The gateway uses X-Draft-Key to poll /jobs/current, request revisions and download results.
 
-Run a single Uvicorn worker. The local FIFO and drafts are held in process memory.
-Restarting the service clears them. Finished jobs expire after an hour, so download
-your work before leaving. Revisions run through DeepSeek and the shared judge.
-Check rewritten claims against the original before using the PDF.
-
-Optional follow-up preferences are stored in data/contacts/subscriptions.db
-(SQLite). Only the explicitly entered email address or WhatsApp number, channel,
-topic and opt-in time are stored there. No messages are sent. LinkedIn currently
-links to the public homepage. Keep the service local until you add authentication,
-rate limits and durable job storage.
+Run one Uvicorn worker. Restarting clears the in-memory queue and editing sessions. The gateway stores completed drafts and downloads in PostgreSQL.
 
 ## Reviewing a draft
 
