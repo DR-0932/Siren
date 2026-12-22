@@ -1,4 +1,5 @@
 """The model can assign presentation roles, never markup or new resume claims."""
+
 import re
 from io import BytesIO
 from pathlib import Path
@@ -11,7 +12,8 @@ from weasyprint import HTML
 
 TEMPLATE = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
-    autoescape=True, undefined=StrictUndefined,
+    autoescape=True,
+    undefined=StrictUndefined,
 ).get_template("resume.html")
 LINK = re.compile(r"https?://[^\s<>|]+|[\w.+-]+@[\w.-]+\.\w+", re.I)
 
@@ -26,7 +28,7 @@ class Style(BaseModel):
 def links(text):
     start = 0
     for match in LINK.finditer(text):
-        yield text[start:match.start()], None
+        yield text[start : match.start()], None
         label = match.group()
         url = label if "://" in label else "mailto:" + label
         yield label, url
@@ -55,24 +57,27 @@ def build_document(sections, order, styles):
     header = sections[0]["lines"]
     is_name = bool(header and len(header[0]) <= 65 and not LINK.search(header[0]))
     limit = int(is_name)
-    
+
     while limit < len(header) and re.search(r"@|https?://|\d[\d ()+-]{6,}|\|", header[limit]):
         limit += 1
     body = []
-    
+
     if header[limit:]:
         body.append({"title": "", "rows": [make_row(line) for line in header[limit:]]})
-    
+
     for index in order:
         section = sections[index]
         rows = [make_row(line, roles.get((index, n))) for n, line in enumerate(section["lines"], 1)]
-        
+
         for previous, row in zip(rows, rows[1:]):
-            
-            if previous["kind"] == "entry" and row["kind"] != "bullet" and (
-                section["title"].lower() == "education" or
-                (row["right"] and not re.search(r"\d|https?://", row["right"])) or
-                (row["text"].count(",") >= 2 and len(row["text"]) < 100)
+            if (
+                previous["kind"] == "entry"
+                and row["kind"] != "bullet"
+                and (
+                    section["title"].lower() == "education"
+                    or (row["right"] and not re.search(r"\d|https?://", row["right"]))
+                    or (row["text"].count(",") >= 2 and len(row["text"]) < 100)
+                )
             ):
                 row["kind"] = "detail"
         if rows:
