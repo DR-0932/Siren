@@ -1,4 +1,5 @@
 """Read credentials on each request and report provider failures without logging inputs."""
+
 from contextvars import ContextVar
 import logging
 import os
@@ -15,6 +16,7 @@ receipts: ContextVar[list[dict] | None] = ContextVar("deepseek_receipts", defaul
 
 
 class DeepSeekError(RuntimeError):
+    # Carry the HTTP status to the API without exposing the provider response.
     def __init__(self, message, status=502):
         self.status = status
         super().__init__(message)
@@ -23,8 +25,12 @@ class DeepSeekError(RuntimeError):
 # Use process settings first, then the current agent .env, supporting the legacy key name.
 async def complete(messages, purpose, timeout=55):
     env = dotenv_values(ROOT / ".env")
-    key = (os.getenv("DEEPSEEK_API_KEY") or os.getenv("DEEPSEEK_API")
-           or env.get("DEEPSEEK_API_KEY") or env.get("DEEPSEEK_API"))
+    key = (
+        os.getenv("DEEPSEEK_API_KEY")
+        or os.getenv("DEEPSEEK_API")
+        or env.get("DEEPSEEK_API_KEY")
+        or env.get("DEEPSEEK_API")
+    )
     if not key or not key.strip():
         raise DeepSeekError("Set DEEPSEEK_API_KEY in apps/agent/.env.", 503)
     model = os.getenv("DEEPSEEK_MODEL") or env.get("DEEPSEEK_MODEL") or "deepseek-flash"
@@ -33,17 +39,29 @@ async def complete(messages, purpose, timeout=55):
     limits = httpx.Timeout(timeout, connect=min(8, timeout), pool=min(5, timeout))
     try:
         async with httpx.AsyncClient(timeout=limits) as client:
-            response = await client.post("https://api.deepseek.com/chat/completions",
+            response = await client.post(
+                "https://api.deepseek.com/chat/completions",
                 headers={"Authorization": f"Bearer {key.strip()}"},
-                json={"model": model, "thinking": {"type": "disabled"},
-                      "response_format": {"type": "json_object"}, "messages": messages})
+                json={
+                    "model": model,
+                    "thinking": {"type": "disabled"},
+                    "response_format": {"type": "json_object"},
+                    "messages": messages,
+                },
+            )
             response.raise_for_status()
     except httpx.HTTPStatusError as error:
         status = error.response.status_code
         logger.warning("DeepSeek %s HTTP %s", purpose, status)
-        hint = {401: "Check the API key.", 402: "Check the account balance.",
-                429: "Rate limited. Retry later.", 400: "Check the model and request settings."}
-        raise DeepSeekError(f"DeepSeek returned HTTP {status}. {hint.get(status, 'Check the provider settings.')}") from error
+        hint = {
+            401: "Check the API key.",
+            402: "Check the account balance.",
+            429: "Rate limited. Retry later.",
+            400: "Check the model and request settings.",
+        }
+        raise DeepSeekError(
+            f"DeepSeek returned HTTP {status}. {hint.get(status, 'Check the provider settings.')}"
+        ) from error
     except httpx.TimeoutException as error:
         elapsed = monotonic() - started
         phase = type(error).__name__.removesuffix("Timeout").lower() or "request"
@@ -60,8 +78,16 @@ async def complete(messages, purpose, timeout=55):
     if not all(isinstance(data.get(k), str) and data[k].strip() for k in ("id", "model")):
         raise DeepSeekError("Missing DeepSeek response ID or model. No PDF generated.")
     seconds = round(monotonic() - started, 2)
-    logger.info("DeepSeek %s HTTP %s in %.2fs, completion=%s", purpose, response.status_code, seconds, data["id"])
+    logger.info(
+        "DeepSeek %s HTTP %s in %.2fs, completion=%s",
+        purpose,
+        response.status_code,
+        seconds,
+        data["id"],
+    )
     calls = receipts.get()
     if calls is not None:
-        calls.append({"purpose": purpose, "id": data["id"], "model": data["model"], "seconds": seconds})
+        calls.append(
+            {"purpose": purpose, "id": data["id"], "model": data["model"], "seconds": seconds}
+        )
     return content

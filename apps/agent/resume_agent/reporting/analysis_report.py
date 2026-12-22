@@ -33,8 +33,9 @@ async def analyze(state):
         "subject": "candidate" if candidate else "jd_draft",
         "fit": review.fit.model_dump() if alignment and review.fit else None,
         "changes": changes(state.get("baseline", []), state["prior"]),
-        "comparison": "previous version" if state.get("instruction") else (
-            "original resume" if request.resume else "job description"),
+        "comparison": "previous version"
+        if state.get("instruction")
+        else ("original resume" if request.resume else "job description"),
         "judge_attempts": state["attempts"],
         "ai_evaluated": bool(review.sections),
         "sections": [item.model_dump() for item in review.sections],

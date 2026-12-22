@@ -1,4 +1,5 @@
 """Generate a role-specific draft before the shared judge reviews it."""
+
 import json
 from typing import Annotated
 
@@ -6,8 +7,10 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
 from resume_agent.deepseek import DeepSeekError, complete
 
-Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2,
-                                       max_length=320, pattern=r"^[^\r\n]+$")]
+Line = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=2, max_length=320, pattern=r"^[^\r\n]+$"),
+]
 
 
 class Draft(BaseModel):
@@ -30,8 +33,10 @@ sentences with bracketed slots). Make bullets specific to the role. Do not inclu
 bullet prefixes. No invented facts, names, companies, dates, credentials or metrics.
 Use plain single-line strings. Do not claim the applicant has any qualifications."""
     prompt += "\nFollow this JSON schema exactly: " + json.dumps(Draft.model_json_schema())
-    messages = [{"role": "system", "content": prompt},
-                {"role": "user", "content": state["request"].jd}]
+    messages = [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": state["request"].jd},
+    ]
     for attempt in range(2):
         try:
             content = await complete(messages, "JD draft")
@@ -49,10 +54,17 @@ Use plain single-line strings. Do not claim the applicant has any qualifications
         {"title": "Header", "lines": ["[Your name]", "[Email] | [Phone] | [Location]"]},
         {"title": "Career Objective", "lines": [draft.objective]},
         {"title": "Relevant Skills — keep those you can demonstrate", "lines": draft.skills},
-        {"title": "Experience", "lines": ["[Role] at [Employer]\t[Dates]",
-            *["- " + line for line in draft.experience]]},
-        {"title": "Projects", "lines": ["[Project name] — " + draft.project,
-            *["- " + line for line in draft.highlights]]},
+        {
+            "title": "Experience",
+            "lines": ["[Role] at [Employer]\t[Dates]", *["- " + line for line in draft.experience]],
+        },
+        {
+            "title": "Projects",
+            "lines": [
+                "[Project name] — " + draft.project,
+                *["- " + line for line in draft.highlights],
+            ],
+        },
         {"title": "Education", "lines": ["[Qualification] at [Institution]\t[Dates]"]},
     ]
     sections[0]["lines"].append("Target role: " + draft.role)
