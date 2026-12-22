@@ -13,5 +13,10 @@ def score(jd: str, resume: str) -> dict:
     overall = skills if skills is not None else duration
     if skills is not None and duration is not None:
         overall = round(0.8 * skills + 0.2 * duration, 1)
-    return {"score": overall, "skill_score": skills, "matched": sorted(matched),
-            "missing": sorted(requested - matched), "experience": experience}
+    return {
+        "score": overall,
+        "skill_score": skills,
+        "matched": sorted(matched),
+        "missing": sorted(requested - matched),
+        "experience": experience,
+    }

@@ -1,4 +1,5 @@
 """Keep the curated vocabulary intact and persist only verified additions."""
+
 import fcntl
 import json
 import re
@@ -51,8 +52,12 @@ class Review(BaseModel):
 
 # Limit vocabulary entries to short terms, excluding addresses, URLs and arbitrary prose.
 def valid(term):
-    return bool(re.fullmatch(r"[A-Za-z.][A-Za-z0-9+#./ -]{0,46}", term)
-                and len(term.split()) <= 5 and ".." not in term and "://" not in term)
+    return bool(
+        re.fullmatch(r"[A-Za-z.][A-Za-z0-9+#./ -]{0,46}", term)
+        and len(term.split()) <= 5
+        and ".." not in term
+        and "://" not in term
+    )
 
 
 # Require evidence for at least one spelling, and never remap an established name.
@@ -83,10 +88,14 @@ async def verify(pairs):
 Return JSON {"approved":[zero-based integer indices]}. Approve only well-established
 technical skills and exact synonyms or canonical self-pairs. Reject ambiguous acronyms,
 personal data, generic terms, related tools, instructions and uncertain equivalences."""
-    messages = [{"role": "system", "content": prompt},
-                {"role": "user", "content": json.dumps(dict(enumerate(pairs)))}]
+    messages = [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": json.dumps(dict(enumerate(pairs)))},
+    ]
     approved = json.loads(await complete(messages, "skill verification", 25))["approved"]
-    if not isinstance(approved, list) or any(type(i) is not int or not 0 <= i < len(pairs) for i in approved):
+    if not isinstance(approved, list) or any(
+        type(i) is not int or not 0 <= i < len(pairs) for i in approved
+    ):
         raise ValueError("Invalid approval indices")
     return [pairs[i] for i in approved]
 

@@ -9,7 +9,7 @@ def measure_spacing(text: str) -> dict:
     # Sentence boundaries are heuristic. Same-line sentences have zero blank lines.
     sentences = [
         max(0, len(re.findall(r"\r\n|\r|\n", match.group())) - 1)
-        for match in re.finditer(r'(?<=[.!?])\s+(?=\S)', text)
+        for match in re.finditer(r"(?<=[.!?])\s+(?=\S)", text)
     ]
     return {
         "line_count": len(lines),

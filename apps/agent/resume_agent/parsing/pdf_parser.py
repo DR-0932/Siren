@@ -25,8 +25,13 @@ def load_pdf(data: bytes, password: str | None = None) -> dict:
     raw = []
     if not reader.is_encrypted:
         try:
-            output = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", "-", "-"],
-                                    input=data, capture_output=True, timeout=15, check=True)
+            output = subprocess.run(
+                ["pdftotext", "-layout", "-enc", "UTF-8", "-", "-"],
+                input=data,
+                capture_output=True,
+                timeout=15,
+                check=True,
+            )
             extracted = output.stdout.decode().split("\f")
             if extracted and not extracted[-1].strip():
                 extracted.pop()
@@ -48,5 +53,7 @@ def load_pdf(data: bytes, password: str | None = None) -> dict:
         raise ValueError("No page contains enough extractable text")
     if sparse:
         logger.warning("%d of %d pages contain little text", sparse, len(pages))
-    return {"text": "\n\n".join(filter(None, cleaned)),
-            "spacing": [measure_spacing(page) for page in pages]}
+    return {
+        "text": "\n\n".join(filter(None, cleaned)),
+        "spacing": [measure_spacing(page) for page in pages],
+    }

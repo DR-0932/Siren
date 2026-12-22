@@ -10,7 +10,9 @@ LEARNED = VOCABULARY_DIR / "learned_synonyms.json"
 # Reload the trusted vocabulary so edits take effect on the next request.
 def vocabulary():
     groups = json.loads(CATALOG.read_text(encoding="utf-8"))
-    names = {alias.casefold(): skill for skill, aliases in groups.items() for alias in [skill, *aliases]}
+    names = {
+        alias.casefold(): skill for skill, aliases in groups.items() for alias in [skill, *aliases]
+    }
     if LEARNED.exists():
         for skill, aliases in json.loads(LEARNED.read_text()).items():
             for alias in [skill, *aliases]:

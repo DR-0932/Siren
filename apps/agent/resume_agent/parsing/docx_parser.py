@@ -12,7 +12,6 @@ from docx.table import Table, _Cell
 from docx.text.paragraph import Paragraph
 
 
-
 from resume_agent.parsing.spacing import measure_spacing
 
 logger = logging.getLogger(__name__)
@@ -22,10 +21,10 @@ MIN_TOTAL_CHARS = 20
 
 # Normalize Unicode and whitespace inside one paragraph.
 def _clean_text(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text)           # fixes ligatures like ﬁ -> fi
+    text = unicodedata.normalize("NFKC", text)  # fixes ligatures like ﬁ -> fi
     text = text.replace("\x00", "").replace("\xa0", " ")
-    text = re.sub(r"\s*\n\s*", " ", text)                # line break inside a paragraph -> space
-    text = re.sub(r"[ \t]+", " ", text)                  # collapse repeated spaces
+    text = re.sub(r"\s*\n\s*", " ", text)  # line break inside a paragraph -> space
+    text = re.sub(r"[ \t]+", " ", text)  # collapse repeated spaces
     return text.strip()
 
 
@@ -37,7 +36,7 @@ def _iter_elements(container, parent):
             yield Paragraph(child, parent)
         elif child.tag == qn("w:tbl"):
             yield Table(child, parent)
-        elif child.tag == qn("w:sdt"):                   # content controls hide text inside
+        elif child.tag == qn("w:sdt"):  # content controls hide text inside
             content = child.find(qn("w:sdtContent"))
             if content is not None:
                 yield from _iter_elements(content, parent)
@@ -74,7 +73,7 @@ def _cell_text(cell: _Cell) -> str:
         if isinstance(block, Paragraph):
             text = _clean_text(block.text)
         else:
-            text = _table_text(block, row_separator="; ")   # nested table
+            text = _table_text(block, row_separator="; ")  # nested table
         if text:
             parts.append(text)
     return " ".join(parts)
@@ -83,7 +82,7 @@ def _cell_text(cell: _Cell) -> str:
 # Serialize rows while ignoring duplicate merged cells.
 def _table_text(table: Table, row_separator: str = "\n") -> str:
     rows = []
-    seen_cells = set()                                   # merged cells repeat, keep only once
+    seen_cells = set()  # merged cells repeat, keep only once
     for row in table.rows:
         cells = []
         for cell in row.cells:
@@ -130,7 +129,7 @@ def parse_docx(data: bytes, filename: str) -> dict:
                 raw.append(text)
                 if text:
                     blocks.append((text, False))
-        except Exception as error:   # one bad block should not kill the whole file
+        except Exception as error:  # one bad block should not kill the whole file
             logger.warning("Skipping block %d of %s: %s", index, path.name, error)
 
     # list items stay together, everything else is separated by a blank line

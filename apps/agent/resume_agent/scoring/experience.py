@@ -2,7 +2,8 @@ import re
 
 YEARS = re.compile(
     r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*"
-    r"(?:(?:[-–—]|to)\s*\d{1,2})?\s*\+?\s*(?:years?|yrs?)\b", re.I
+    r"(?:(?:[-–—]|to)\s*\d{1,2})?\s*\+?\s*(?:years?|yrs?)\b",
+    re.I,
 )
 
 
@@ -16,6 +17,9 @@ def years(text):
 def compare_experience(jd, resume):
     required, reported = years(jd), years(resume)
     known = bool(required) and reported is not None
-    return {"required_years": required, "reported_years": reported,
-            "difference_years": round(reported - required, 2) if known else None,
-            "score": round(100 * min(reported / required, 1), 1) if known else None}
+    return {
+        "required_years": required,
+        "reported_years": reported,
+        "difference_years": round(reported - required, 2) if known else None,
+        "score": round(100 * min(reported / required, 1), 1) if known else None,
+    }
