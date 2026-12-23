@@ -1,0 +1,183 @@
+#login {
+  width: min(440px, calc(100% - 28px));
+  padding: clamp(22px, 5vw, 38px);
+  background: #fcf9f2;
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #110e0b40;
+  letter-spacing: -0.018em;
+}
+#login h2 {
+  font-size: clamp(32px, 5vw, 41px);
+  line-height: 1.05;
+}
+#login .close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: -9px;
+  padding: 0;
+  border-radius: 50%;
+  font: 300 26px/1 var(--font-geist-sans);
+}
+#login .close:hover {
+  background: #ede8e0;
+}
+.account-caption,
+.account-switch,
+.preview-notice {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #615d57;
+}
+.account-caption {
+  margin-top: 8px;
+}
+.preview-notice {
+  margin-top: 16px;
+  border-left: 2px solid #bf633c;
+  padding-left: 12px;
+}
+#accountForm {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+#accountForm label {
+  font-size: 14px;
+  font-weight: 550;
+}
+#accountForm label span,
+#passwordHint {
+  color: #69655e;
+  font-weight: 400;
+  font-size: 13px;
+}
+#accountForm input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  font: 400 16px var(--font-geist-sans);
+  margin-top: 7px;
+  padding: 0 13px;
+  background: #fffefa;
+  border: 1px solid #c9c4bb;
+  border-radius: 8px;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+#accountForm input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px #39322d17;
+}
+#accountForm #accountPassword {
+  padding-right: 50px;
+}
+.reveal {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48px;
+  display: grid;
+  place-items: center;
+  color: #58534e;
+  border-radius: 8px;
+}
+#passwordHint {
+  display: block;
+  margin-top: 7px;
+}
+#accountMessage {
+  font-size: 14px;
+  color: #962e23;
+}
+.account-submit,
+#googleLogin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  border-radius: 8px;
+  transition:
+    background-color 0.16s,
+    transform 0.16s;
+}
+.account-submit {
+  margin-top: 5px;
+  color: #fffaf1;
+  background: var(--ink);
+}
+.account-submit:hover:enabled {
+  background: #433e3c;
+}
+#googleLogin {
+  border: 1px solid #c9c4bb;
+  background: #fffefa;
+}
+#googleLogin:hover {
+  background: #f4efe6;
+}
+.account-submit:active:enabled,
+#googleLogin:active {
+  transform: translateY(1px);
+}
+.account-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: #64605b;
+}
+.account-divider::before,
+.account-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #ded8cf;
+}
+.account-switch {
+  margin-top: 23px;
+  text-align: center;
+}
+.account-switch button {
+  font-weight: 550;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #99928b;
+}
+.account-switch button:hover {
+  text-decoration-color: currentColor;
+}
+#accountForm:not([aria-busy="true"]) :disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #login[open] {
+    animation: account-enter 0.22s ease-out;
+  }
+  #login[open]::backdrop {
+    animation: account-fade 0.2s ease-out;
+  }
+  #accountForm label:has([name="name"]) {
+    animation: account-fade 0.18s ease-out;
+  }
+  @keyframes account-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes account-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

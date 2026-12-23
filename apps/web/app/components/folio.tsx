@@ -1,7 +1,7 @@
 "use client";
-import { Modal } from "./modal";
+import { AccountDialog } from "./account-dialog";
 import Link from "next/link";
-import { useRef, useState, useEffect, type FormEvent } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   authorized,
   initializeSession,
@@ -10,16 +10,17 @@ import {
   openDraft,
   read,
   request,
-  saveSession,
 } from "../client";
 import { Landing } from "./landing";
 import { Builder } from "./builder";
 import { Workspace } from "./workspace";
 
+const previewOnly = process.env.NEXT_PUBLIC_PREVIEW_ONLY === "true";
+
 type Account = {
   admin: boolean;
   email: string;
-  drafts: { id: string; createdAt: string }[];
+  drafts: { id: string; title: string; createdAt: string }[];
   reminders: boolean;
 };
 
@@ -135,7 +136,7 @@ function Profile({ account }: { account: Account }) {
             <option value="">Open saved resume</option>
             {account.drafts.map((d) => (
               <option key={d.id} value={d.id}>
-                {new Date(d.createdAt).toLocaleString()}
+                {d.title} · {new Date(d.createdAt).toLocaleString()}
               </option>
             ))}
           </select>
@@ -151,14 +152,14 @@ function Profile({ account }: { account: Account }) {
 // Share authentication and the builder between the landing page and workspace.
 export function Folio({ workspace = false }: { workspace?: boolean }) {
   const [account, setAccount] = useState<Account | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(previewOnly);
   const [login, setLogin] = useState(false);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [googleEnabled, setGoogle] = useState(false);
   const [builder, setBuilder] = useState<"upload" | "questions" | null>(null);
   const menu = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (previewOnly) return;
     let active = true;
     // Restore existing sessions without issuing a second OAuth exchange.
     async function restore() {
@@ -185,26 +186,12 @@ export function Folio({ workspace = false }: { workspace?: boolean }) {
       active = false;
     };
   }, []);
-  // Leave any unfinished form in place during password authentication.
-  async function access(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
-    if (!fields.name) delete fields.name;
-    const action =
-      ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)
-        ?.value || "signin";
-    setBusy(true);
-    setError("");
-    try {
-      saveSession(await request("/api/auth/" + action, json(fields)));
-      setAccount(await accountDetails());
-      setLogin(false);
-    } catch (err) {
-      setError(message(err));
-    } finally {
-      setBusy(false);
-    }
+  // Keep the builder mounted until the authenticated account is available.
+  async function finishLogin() {
+    setAccount(await accountDetails());
+    setLogin(false);
   }
+
   // Close the navigation before opening a modal.
   function build() {
     menu.current?.hidePopover();
@@ -226,7 +213,7 @@ export function Folio({ workspace = false }: { workspace?: boolean }) {
               className="signIn"
               onClick={() => setLogin(true)}
             >
-              Sign in <span aria-hidden>↗</span>
+              Sign in
             </button>
           )}
           <button id="menuButton" aria-label="Menu" popoverTarget="menu">
@@ -267,65 +254,16 @@ export function Folio({ workspace = false }: { workspace?: boolean }) {
         />
       )}
       {login && (
-        <Modal
-          id="login"
-          title="Welcome to Folio"
-          close={() => setLogin(false)}
-        >
-          <p className="muted">
-            Sign in or create an account to save your drafts.
-          </p>
-          <form
-            id="accountForm"
-            className="grid grid-cols-2 gap-3"
-            onSubmit={access}
-          >
-            <input
-              name="name"
-              placeholder="Name for signup"
-              aria-label="Name for signup"
-              autoComplete="name"
-              maxLength={100}
-            />
-            <input
-              name="email"
-              placeholder="Email"
-              aria-label="Email"
-              type="email"
-              required
-              autoComplete="email"
-              maxLength={254}
-            />
-            <input
-              name="password"
-              placeholder="Password"
-              aria-label="Password"
-              type="password"
-              minLength={8}
-              maxLength={256}
-              required
-              autoComplete="current-password"
-            />
-            <button className="black" value="signin" disabled={busy}>
-              Sign in
-            </button>
-            <button value="signup" disabled={busy}>
-              Create account
-            </button>
-            {googleEnabled && (
-              <a
-                className="text-center"
-                href="/api/auth/google"
-                id="googleLogin"
-              >
-                Continue with Google
-              </a>
-            )}
-          </form>
-          <span id="accountMessage" role="alert">
-            {error}
-          </span>
-        </Modal>
+        <AccountDialog
+          preview={previewOnly}
+          google={googleEnabled}
+          initialError={error}
+          complete={finishLogin}
+          close={() => {
+            setError("");
+            setLogin(false);
+          }}
+        />
       )}
     </>
   );
