@@ -1,3 +1,4 @@
+import { ResumeText, type TextRun } from "./resume-text";
 import { useState, type ReactNode } from "react";
 
 type Side = "before" | "after";
@@ -26,10 +27,18 @@ export type Review = {
 };
 export type DraftDocument = {
   header: string[];
+  headerRuns?: TextRun[][];
   is_name: boolean;
   sections: {
     title: string;
-    rows: { kind: string; label: string; right: string; text: string }[];
+    titleRuns?: TextRun[];
+    rows: {
+      kind: string;
+      label: string;
+      right: string;
+      text: string;
+      runs?: Partial<Record<"text" | "right" | "label", TextRun[]>>;
+    }[];
   }[];
 };
 export type Edit = { start: number; end: number; previous: string[] };
@@ -69,18 +78,29 @@ export function Preview({
     );
     index++;
   }
-  doc.header.forEach((text, i) =>
-    i === 0 && doc.is_name ? line("h2", text) : line("p", text, "contact"),
-  );
+  doc.header.forEach((text, i) => {
+    const content = <ResumeText text={text} runs={doc.headerRuns?.[i]} />;
+    if (i === 0 && doc.is_name) line("h2", content);
+    else line("p", content, "contact");
+  });
   for (const section of doc.sections) {
-    if (section.title) line("h3", section.title);
+    if (section.title)
+      line("h3", <ResumeText text={section.title} runs={section.titleRuns} />);
     for (const row of section.rows)
       line(
         "p",
         <>
-          {row.right && <span>{row.right}</span>}
-          {row.label && <b>{row.label}: </b>}
-          {row.text}
+          {row.right && (
+            <span>
+              <ResumeText text={row.right} runs={row.runs?.right} />
+            </span>
+          )}
+          {row.label && (
+            <b>
+              <ResumeText text={row.label} runs={row.runs?.label} />:{" "}
+            </b>
+          )}
+          <ResumeText text={row.text} runs={row.runs?.text} />
         </>,
         row.kind,
       );
