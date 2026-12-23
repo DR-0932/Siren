@@ -86,6 +86,19 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
       headers: { Authorization: "Bearer " + owner, "Idempotency-Key": key },
     });
   }
+  // Use the same session to exercise live role changes.
+  function metrics() {
+    return fetch(url + "/api/admin/metrics", {
+      headers: { Authorization: "Bearer " + stranger },
+    });
+  }
+  assert.equal((await fetch(url + "/api/admin/metrics")).status, 401);
+  assert.equal((await metrics()).status, 403);
+  await db.user.update({
+    where: { email: emails[1] },
+    data: { role: "ADMIN" },
+  });
+  const baseline = await (await metrics()).json();
   const key = randomUUID();
   const first = await submit(key);
   assert.equal(first.status, 202);
@@ -118,12 +131,20 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
     assert.equal((await access(path, stranger)).status, 404);
   }
   assert.deepEqual(await (await access("library", stranger)).json(), []);
+  const response = await metrics();
+  assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+  const report = await response.json();
+  assert.equal(report.jobs.generated, baseline.jobs.generated + 1);
+  assert.equal(report.jobs.unclaimed, baseline.jobs.unclaimed + 1);
+  assert.equal(report.daily.length, 30);
+  assert.ok(!JSON.stringify(report).includes(secret));
   for (const [tier, limit] of [
     ["TIER_1", 3],
     ["TIER_2", 10],
     ["TIER_3", 50],
   ] as const) {
     await db.user.update({ where: { id: user.id }, data: { tier } });
+    assert.equal((await (await metrics()).json()).paid, baseline.paid + 1);
     const used = await db.resume.count({
       where: { userId: user.id, status: { not: "FAILED" } },
     });
@@ -150,8 +171,13 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
   assert.equal((await access("revise", stranger)).status, 404);
   agent.close();
   assert.equal((await (await access("current")).json()).document.text, secret);
-  for (const path of ["download/pdf", "download/json"])
+  const beforeDownload = await (await metrics()).json();
+  assert.equal(beforeDownload.paid, baseline.paid);
+  for (const path of ["download/pdf", "download/json", "download/pdf"])
     assert.equal(await (await access(path)).text(), secret);
+  const afterDownload = await (await metrics()).json();
+  assert.equal(afterDownload.jobs.claimed, beforeDownload.jobs.claimed + 1);
+  assert.equal(afterDownload.jobs.unclaimed, beforeDownload.jobs.unclaimed - 1);
   await db.user.update({ where: { id: user.id }, data: { tier: "FREE" } });
   assert.equal((await access("download/pdf")).status, 402);
   assert.ok(!(await (await access("current")).text()).includes(secret));
