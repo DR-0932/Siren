@@ -33,7 +33,7 @@ pnpm --filter @repo/api test
 
 ## Current integration boundary
 
-Express handles authentication using shared Zod validators and Prisma. The Python service runs the LangGraph workflow and holds drafts in memory for one hour after completion. Express now persists the latest completed draft, PDF and report per owner. Editing still depends on the short-lived agent job. Long-term preference memory and a full version archive remain separate milestones.
+Express handles authentication using shared Zod validators and Prisma. The Python service runs the LangGraph workflow and holds drafts in memory for one hour after completion. Express now persists the latest completed draft, PDF and report per owner. New completed drafts can restore editing state from PostgreSQL after worker expiry. Superseded versions are archived when a revision succeeds. Long-term preference memory is pending.
 
 ## Proposed follow-up goals
 
@@ -46,7 +46,7 @@ Express handles authentication using shared Zod validators and Prisma. The Pytho
 
 ### M3 — Output quality and revision loop
 
-- Expand the dataset to at least 20 synthetic cases covering different experience levels, missing skills, conflicting requirements and revision requests. Reserve a holdout set before prompt tuning.
+- Expand the dataset to at least 50 synthetic cases covering different experience levels, missing skills, conflicting requirements and revision requests. Reserve a holdout set before prompt tuning.
 - Compare generated claims with source facts. Require zero invented qualifications and no lost required facts in the reviewed set. Record failed case IDs and counts. Treat unsupported claims as failures even when relevance rises.
 - Test invalid model responses, timeout and retry exhaustion with fixtures. Preserve the previous verified draft on failure.
 - With an approved provider budget, run a separate live evaluation. Record model, prompt version, latency, cost and human review results. Report unavailable measurements as pending.
@@ -99,9 +99,93 @@ Verified ₹14.99 in the locked preview response and reminder template. All seve
 - Web lint, production build, web and API type checks, 7 API tests and 11 agent tests passed. Chrome passed at 320, 390, 768 and 1440 pixels after fixing questionnaire focus. Verified scroll effects and reduced motion.
 - Chrome with a temporary PostgreSQL database, real Express API and simulated generation passed signup, locked preview, paid access, revision, download, sign-in and reopening a draft. Confirmed the running development website and auth proxy respond. Next release check requires a configured Google account and authorization for live model use.
 
+### Vercel frontend preview
+
+Deployed a standalone copy of apps/web to https://siren-folio-web.vercel.app via CLI. Chrome verified the landing page, image, builder, preview notice and workspace route. Web lint and TypeScript passed. The deployment has no Git integration. Connect a hosted Express API through API_ORIGIN and redeploy after configuring PostgreSQL and the private agent. Verify sign-in, saving and generation before opening account access.
+
+### Account dialog redesign
+
+Verified both account modes in Chrome at 320, 390 and 1280 pixels. Checked password visibility, keyboard submission, invalid credentials and switching modes without losing the email. Production build, web lint, TypeScript, seven API tests and the isolated signup-to-saved-draft browser flow passed. Generation used a fixture. Google layout used a simulated provider flag. The new dialogs are local pending deployment.
+
+## Production roadmap
+
+Work through these milestones in order. Defer all remaining AI evaluations to milestone 7, immediately before deployment. Keep ordinary integration tests in each milestone. Estimates assume access to the necessary services. Check off a task only after verification. M2–M4 above give additional engineering acceptance criteria.
+
+### 1. Local foundation
+
+- [x] Verify isolated database migrations, authentication, private worker readiness and draft recovery. Keep hosted provisioning for the final milestone.
+
+### 2. Workspace (3–5 days)
+
+- [x] Save previous versions, restore without losing the latest version, rename, duplicate and delete. Verify owner isolation, conflicts and worker recovery for new drafts.
+- [ ] Add direct editing, autosave, undo and redo.
+- [ ] Add three ATS-friendly templates, PDF and DOCX exports, progress feedback and a reusable candidate profile with correction, deletion and opt-out. Check exported text order and page breaks.
+
+### 3. Payments and costs (2–3 days)
+
+- [ ] Evaluate Razorpay for UPI and cards. Verify payments server-side, handle duplicate and delayed events, recover failed purchases, grant credits once and show receipts, payment history and remaining credits.
+- [ ] Test ₹14.99 for three resumes, including the locked draft. Gross revenue is about ₹5 per resume. Target total cost at or below ₹2 and contribution around ₹3. Measure model calls, revisions, hosting, payment fees and free generations. Compare actual costs with and without cloud credits.
+
+### 4. Security and reliability (2–3 days)
+
+- [ ] Verify emails, add password recovery, secure uploads, abuse controls, provider spend caps, rate limits and error monitoring. Exercise backup restoration and incident recovery.
+- [ ] Support account and resume deletion, define retention, and review privacy, service and refund terms before accepting payments. Keep personal data out of logs.
+
+### 5. Operator dashboard (2–3 days)
+
+- [ ] Require operator permissions and audit changes. Show registrations, active users, plans, conversion, revenue, refunds, AI tokens and cost, retries, quality feedback, failed jobs, queue depth and latency. Support reviewed upgrades and credit adjustments.
+
+### 6. Private beta preparation (5–7 days)
+
+- [ ] Prepare to invite 20–30 users after deployment and before public paid registration. Measure completion rate, download rate, revisions per draft, total cost per completed resume and willingness to pay ₹14.99. Review failures and resolve blockers before wider release.
+
+### 7. Resume quality (3–5 days)
+
+- [ ] Cover 50 synthetic resumes across roles, seniority, skill gaps and conflicting requirements. Reserve a holdout set. Test edits, malformed responses, timeouts and retry limits.
+- [ ] Review source facts and job requirements separately. Identify relevant experience, generate, check claims and formatting, then allow one correction before export. Preserve the last good draft on failure.
+- [ ] Require zero invented qualifications, incorrect dates or lost essential facts and 100% readable PDFs on the reviewed set. Check layout visually. Track failures by case ID.
+- [ ] After budget approval, measure live completion above 98%, p95 latency below 30 seconds and cost for every attempt including retries. Record model and prompt version. Offline checks cannot establish these metrics.
+
+### 8. Hosted customer journey (2–3 days)
+
+See [the deployment guide](deploy/README.md) for required settings and owner actions.
+
+- [ ] Run CI on pushes and pull requests. Require lint, types, production build, isolated PostgreSQL tests and infrastructure probes. Add a separate approved deployment workflow with rollback.
+- [ ] Separate development, staging and production data and secrets. Provision managed PostgreSQL with backups and migrations. Run Express behind HTTPS and keep the Python agent private. Add service health checks.
+- [ ] Set API_ORIGIN on Vercel, configure the domain and Google OAuth redirect, and deploy the latest UI. Verify password and Google signup, logout, draft ownership, generation, paid download and reopening a saved draft from a fresh browser.
+
+### After beta
+
+Prioritize job tracking, job URL import, skill gap guidance, interview preparation, cover letters and multiple job-specific resumes from one confirmed profile using beta feedback.
+
+### Production work started — 22 December 2026
+
+- [x] Added separate application and worker probes. Verified Express, PostgreSQL and FastAPI together using a disposable database. Live and ready returned 204. Stopping the worker changed readiness to 503. Tests also cover invalid service keys and a failed database connection.
+- [x] Ran 50 synthetic resumes across 10 roles and five seniority levels through parsing, ranking and PDF extraction. All 50 preserved the selected facts and dates and excluded the tested missing requirement. Ten cases are reserved from prompt tuning. These checks use short synthetic documents and do not measure model writing or visual layout.
+- [x] Tested malformed revision recovery, exhaustion after two invalid replies and provider timeout without modifying the prior draft. All 16 agent tests and 8 API tests passed locally. Web lint, web and API type checks, production build and whitespace checks passed.
+- [ ] Run .github/workflows/checks.yml on GitHub. Both jobs parsed locally. A clean hosted runner and deployment workflow remain unverified. Next, configure staging, verify migrations and recovery, and exercise the hosted signup-to-download flow. Live inference, deployments and pushes require separate approval.
+
+### Staging preparation and draft recovery
+
+- [x] Built both production Docker images and ran the stack against disposable PostgreSQL. Verified readiness, signup, logout, password sign-in and profile retrieval. Applied the initial migration twice on a separate fresh database and confirmed no schema drift.
+- [x] Verified recovery of new draft checkpoints after expiry or worker loss, overlapping edit rejection, owner checks and rejection of browser-supplied checkpoints. Eight API tests, three worker integration tests and API type checking passed. Existing drafts without checkpoints may require a new upload. In-flight work still needs a durable queue.
+- [ ] Owner setup is listed in [deploy/README.md](deploy/README.md). Confirm the cloud project, region, spending limit and API hostname before provisioning. Next check the hosted stack, proxy and OAuth callback. AI evaluations are deferred to milestone 7 and excluded from regular CI.
+
+### Workspace library and revision history
+
+- Verified both migrations on disposable PostgreSQL. All eight API tests passed, including stale restore rejection, isolation, duplicate request retries, reminder behavior and deletion. Web lint, TypeScript checks and production build passed.
+- Chrome with real authentication, isolated PostgreSQL and a simulated generator verified editing, reopening, renaming, restoring version 1 as version 3, copying and deleting on a 360-pixel viewport. Confirmed completed jobs with a stage field stop polling.
+- Copies use a plan slot. Deletion erases saved content, downloads and versions while keeping a usage record. Temporary worker data may remain until expiry. No historical versions were reconstructed. Next work is direct editing with autosave and undo. Deployment and AI evaluations remain deferred.
+
+### Preserve project hyperlinks
+
+- Read external PDF annotations and Word hyperlinks, including Word table cells and field codes. Persist the destination separately from the model-visible label in the draft checkpoint. Render the same links in React and the exported PDF. Show unresolved destinations under Links.
+- Eleven targeted tests passed, including separate URLs for repeated labels after project reordering, unsafe action filtering and missing Poppler. Web lint, type checks, production build and local readiness passed.
+- Chrome uploaded synthetic PDF and DOCX resumes through Express and the Python queue against disposable PostgreSQL. Verified both preview anchors and actual downloaded PDF annotations, including query parameters. Only the model response was simulated. Drafts that already lost their URLs need the original upload to recover them.
+
 ### Read-only admin dashboard · 23 December 2026
 
 - Added /admin for active ADMIN sessions. The web menu uses the current profile and Express checks the live role on every metrics request. The dashboard refreshes every minute.
 - Paid accounts use assigned tiers 1–3. Claims track the first authorized GET for an available PDF. Existing drafts start with unknown claim history. Copies created before copy tracking may inflate historical usage.
-- Verified all four migrations on disposable PostgreSQL, API tests including access, plan counts and repeated PDF downloads, web and API type checks, web lint and production build. Chromium verified signed-out and non-admin denial, admin refresh, 30-day rows and page widths at 320, 390, 768 and 1440 pixels.
+- Verified all four migrations on disposable PostgreSQL, eight API tests including access, plan counts, duplicate exclusion and repeated PDF downloads, web and API type checks, web lint and production build. Chromium verified signed-out and non-admin denial, admin refresh, 30-day rows and page widths at 320, 390, 768 and 1440 pixels.
 - Next release step is to apply 0003_pdf_claim and 0004_resume_copy and regenerate Prisma Client before starting the updated API. Use an existing ADMIN account. Deployment and live payment verification were skipped. Receipt-based reporting depends on the payment ledger.
