@@ -1,0 +1,12 @@
+# Use only with the disposable project created by smoke.sh.
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${TEST_PASSWORD:?Missing disposable password}
+      POSTGRES_DB: smoke
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smoke"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
