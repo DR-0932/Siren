@@ -9,6 +9,7 @@ from typing import Annotated
 import sqlite3
 from fastapi import Header, Request as WebRequest
 from resume_agent.jobs import JobQueue, subscribe
+from resume_agent.checkpoints import Checkpoint
 from zipfile import ZipFile
 from io import BytesIO
 
@@ -29,7 +30,10 @@ from resume_agent.orchestration.workflow import Request, agent
 @asynccontextmanager
 async def lifespan(app):
     queue = app.state.queue = JobQueue()
-    workers = [asyncio.create_task(queue.work(run_agent)), asyncio.create_task(queue.expire())]
+    workers = app.state.workers = [
+        asyncio.create_task(queue.work(run_agent)),
+        asyncio.create_task(queue.expire()),
+    ]
     try:
         yield
     finally:
@@ -49,6 +53,13 @@ async def require_gateway(request: WebRequest, call_next):
     if len(expected) < 32 or not secrets.compare_digest(received.encode(), expected.encode()):
         return Response(status_code=403)
     return await call_next(request)
+
+
+# Check worker liveness behind the same private gateway as generation requests.
+@app.get("/health/ready", include_in_schema=False)
+async def ready():
+    healthy = all(not worker.done() for worker in app.state.workers)
+    return Response(status_code=204 if healthy else 503)
 
 
 # Run the resume workflow and return the reviewed draft.
@@ -249,12 +260,15 @@ async def enqueue(
 ):
     if (file and file.filename and resume.strip()) or (jd_file and jd_file.filename and jd.strip()):
         raise HTTPException(400, "Use either a file or text for each input.")
+    links = []
     if file and file.filename:
-        resume = (await run_in_threadpool(ingest, file))["text"]
+        uploaded = await run_in_threadpool(ingest, file)
+        resume = uploaded["text"]
+        links = uploaded.get("links", [])
     if jd_file and jd_file.filename:
         jd = (await run_in_threadpool(ingest, jd_file))["text"]
     try:
-        body = Request(resume=resume, jd=jd)
+        body = Request(resume=resume, jd=jd, links=links)
     except ValidationError:
         raise HTTPException(
             422, "Add a resume (up to 50,000 characters) or job description (up to 20,000)."
@@ -284,8 +298,11 @@ async def enqueue(
 def current(request: WebRequest, token: str = Header(alias="X-Draft-Key")):
     job = request.app.state.queue.get(token)
     payload = {"status": job.status, "stage": job.stage, "error": job.error, "version": job.version}
-    if job.status in ("ready", "failed") and job.document:
+    if job.status in ("ready", "failed") and job.document and job.report:
         payload.update(
+            checkpoint=Checkpoint(
+                body=job.body, sections=job.sections, document=job.document, version=job.version
+            ).model_dump(),
             document=job.document,
             inlineChanges=job.inline_changes,
             note=job.note,
@@ -316,6 +333,19 @@ class Revision(BaseModel):
 @app.post("/jobs/revise", status_code=202)
 async def revise_job(request: WebRequest, edit: Revision, token: str = Header(alias="X-Draft-Key")):
     request.app.state.queue.submit(None, token, edit.message.strip())
+    return {"status": "queued"}
+
+
+class RestoredRevision(Revision):
+    checkpoint: Checkpoint
+
+
+# Accept saved state only on the service-authenticated internal route.
+@app.post("/jobs/restore", status_code=202)
+async def restore_job(
+    request: WebRequest, edit: RestoredRevision, token: str = Header(alias="X-Draft-Key")
+):
+    request.app.state.queue.restore(token, edit.checkpoint, edit.message.strip())
     return {"status": "queued"}
 
 

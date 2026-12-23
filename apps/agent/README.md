@@ -31,7 +31,7 @@ generated files private.
 
 POST /jobs accepts multipart inputs and returns a private token for the gateway. The gateway uses X-Draft-Key to poll /jobs/current, request revisions and download results.
 
-Run one Uvicorn worker. Restarting clears the in-memory queue and editing sessions. The gateway stores completed drafts and downloads in PostgreSQL.
+Run one Uvicorn worker. Restarting clears the in-memory queue and editing sessions. The gateway stores completed drafts, private editing checkpoints and downloads in PostgreSQL. It calls the private /jobs/restore route when a saved editing session expires.
 
 ## Reviewing a draft
 
