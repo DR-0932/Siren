@@ -6,6 +6,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from resume_agent.parsing.pdf_cleanup import clean_page_text, remove_repeated_lines
+from resume_agent.parsing.pdf_links import pdf_links
 from resume_agent.parsing.spacing import measure_spacing
 
 logger = logging.getLogger(__name__)
@@ -56,4 +57,5 @@ def load_pdf(data: bytes, password: str | None = None) -> dict:
     return {
         "text": "\n\n".join(filter(None, cleaned)),
         "spacing": [measure_spacing(page) for page in pages],
+        "links": pdf_links(reader, data),
     }

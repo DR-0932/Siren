@@ -73,8 +73,12 @@
   </head>
 
   {# Preserve spacing around links embedded in a line of resume text. #}
-  {% macro inline(text) -%}
-  {% for label, url in links(text) %}{% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{% endfor %}
+  {% macro inline(text, runs) -%}
+  {%- if runs -%}
+    {%- for run in runs -%}
+      {%- if run.get("url") -%}<a href="{{ run.url }}">{{ run.text }}</a>{%- else -%}{{ run.text }}{%- endif -%}
+    {%- endfor -%}
+  {%- else -%}{{ text }}{%- endif -%}
   {%- endmacro %}
 
   <body>
@@ -82,20 +86,20 @@
       <header>
         {% for line in header %}
           {% if loop.first and is_name %}
-            <h1>{{ line }}</h1>
+            <h1>{{ inline(line, headerRuns[loop.index0] if headerRuns is defined else none) }}</h1>
           {% else %}
-            <div class="contact">{{ inline(line) }}</div>
+            <div class="contact">{{ inline(line, headerRuns[loop.index0] if headerRuns is defined else none) }}</div>
           {% endif %}
         {% endfor %}
       </header>
     {% endif %}
 
     {% for section in sections %}
-      {% if section.title %}<h2>{{ section.title }}</h2>{% endif %}
+      {% if section.title %}<h2>{{ inline(section.title, section.get("titleRuns")) }}</h2>{% endif %}
       {% for row in section.rows %}
         <div class="row {{ row.kind }}{% if row.right %} split{% endif %}">
-          {%- if row.right %}<span class="right">{{ inline(row.right) }}</span>{% endif -%}
-          {% if row.label %}<b>{{ row.label }}:</b> {% endif %}{{ inline(row.text) -}}
+          {%- if row.right %}<span class="right">{{ inline(row.right, row.get("runs", {}).get("right")) }}</span>{% endif -%}
+          {% if row.label %}<b>{{ inline(row.label, row.get("runs", {}).get("label")) }}:</b> {% endif %}{{ inline(row.text, row.get("runs", {}).get("text")) -}}
         </div>
       {% endfor %}
     {% endfor %}

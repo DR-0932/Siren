@@ -9,9 +9,10 @@ from docx import Document as DocxDocument
 from docx.opc.exceptions import PackageNotFoundError
 from docx.oxml.ns import qn
 from docx.table import Table, _Cell
+from docx.text.hyperlink import Hyperlink
 from docx.text.paragraph import Paragraph
 
-
+from resume_agent.parsing.hyperlinks import add_link
 from resume_agent.parsing.spacing import measure_spacing
 
 logger = logging.getLogger(__name__)
@@ -66,21 +67,62 @@ def _list_level(paragraph: Paragraph) -> int:
     return 1 if _style_name(paragraph).startswith("List") else 0
 
 
+# Some versions of Word store a HYPERLINK field instead of a relationship.
+def field_links(block):
+    instructions = []
+    label = []
+    recording = False
+    for element in block._p.iter():
+        if element.tag == qn("w:fldSimple"):
+            code = element.get(qn("w:instr"), "")
+            yield code, "".join(node.text or "" for node in element.iter(qn("w:t")))
+        elif element.tag == qn("w:instrText"):
+            instructions.append(element.text or "")
+        elif element.tag == qn("w:fldChar"):
+            kind = element.get(qn("w:fldCharType"))
+            if kind == "separate":
+                recording = True
+            elif kind in ("begin", "end"):
+                if kind == "end" and recording:
+                    yield "".join(instructions), "".join(label)
+                instructions.clear()
+                label.clear()
+                recording = False
+        elif recording and element.tag == qn("w:t"):
+            label.append(element.text or "")
+
+
+# Read link relationships before flattening Word runs into ordinary text.
+def paragraph_text(block, links):
+    text = _clean_text(block.text)
+    for part in block.iter_inner_content():
+        if isinstance(part, Hyperlink):
+            try:
+                add_link(links, part.text, part.url, text)
+            except (KeyError, AttributeError):
+                continue
+    for code, label in field_links(block):
+        match = re.match(r'\s*HYPERLINK\s+(?:"([^"]+)"|(\S+))', code, re.I)
+        if match and label:
+            add_link(links, label, match[1] or match[2], text)
+    return text
+
+
 # Flatten cell paragraphs and nested tables.
-def _cell_text(cell: _Cell) -> str:
+def _cell_text(cell: _Cell, links) -> str:
     parts = []
     for block in _iter_elements(cell._tc, cell):
         if isinstance(block, Paragraph):
-            text = _clean_text(block.text)
+            text = paragraph_text(block, links)
         else:
-            text = _table_text(block, row_separator="; ")  # nested table
+            text = _table_text(block, links, row_separator="; ")  # nested table
         if text:
             parts.append(text)
     return " ".join(parts)
 
 
 # Serialize rows while ignoring duplicate merged cells.
-def _table_text(table: Table, row_separator: str = "\n") -> str:
+def _table_text(table: Table, links, row_separator: str = "\n") -> str:
     rows = []
     seen_cells = set()  # merged cells repeat, keep only once
     for row in table.rows:
@@ -89,7 +131,7 @@ def _table_text(table: Table, row_separator: str = "\n") -> str:
             if cell._tc in seen_cells:
                 continue
             seen_cells.add(cell._tc)
-            cells.append(_cell_text(cell))
+            cells.append(_cell_text(cell, links))
         if any(cells):
             rows.append(" | ".join(cells))
     return row_separator.join(rows)
@@ -106,13 +148,14 @@ def parse_docx(data: bytes, filename: str) -> dict:
     except (PackageNotFoundError, BadZipFile, KeyError) as error:
         raise ValueError(f"Could not read DOCX (corrupt or password protected?): {path}") from error
 
+    links = []
     raw = []
     blocks = []  # (text, is_list_item)
     for index, block in enumerate(_iter_elements(docx_file.element.body, docx_file)):
         try:
             if isinstance(block, Paragraph):
                 raw.append(block.text)
-                text = _clean_text(block.text)
+                text = paragraph_text(block, links)
                 if not text:
                     continue
                 heading = _heading_level(block)
@@ -125,7 +168,7 @@ def parse_docx(data: bytes, filename: str) -> dict:
                 else:
                     blocks.append((text, False))
             else:
-                text = _table_text(block)
+                text = _table_text(block, links)
                 raw.append(text)
                 if text:
                     blocks.append((text, False))
@@ -144,7 +187,7 @@ def parse_docx(data: bytes, filename: str) -> dict:
     if len(content) < MIN_TOTAL_CHARS:
         raise ValueError(f"No extractable text in {path.name}. It may contain only images.")
 
-    return {"text": content, "spacing": [measure_spacing("\n".join(raw))]}
+    return {"text": content, "links": links, "spacing": [measure_spacing("\n".join(raw))]}
 
 
 # Preserve the text-only interface for existing callers.

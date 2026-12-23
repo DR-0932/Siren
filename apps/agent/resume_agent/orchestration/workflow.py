@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 
+from resume_agent.parsing.hyperlinks import SourceLink
 from resume_agent.orchestration.revision import revise
 from resume_agent.orchestration.jd_draft import draft_from_jd
 from resume_agent.deepseek import complete, DeepSeekError
@@ -24,6 +25,7 @@ from resume_agent.scoring.judge import Alias, TEMPLATES, judge_context, save_pen
 class Request(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     resume: str = Field(default="", max_length=50000)
+    links: list[SourceLink] = Field(default_factory=list, max_length=500)
     jd: str = Field(default="", max_length=20000)
 
     # Accept either source independently.
@@ -178,7 +180,7 @@ def render(state):
     ordered = [sections[i] for i in [0, *plan.order]]
     blocks = ["\n".join(([s["title"]] if i else []) + s["lines"]) for i, s in enumerate(ordered)]
     separator = TEMPLATES[plan.template]
-    extra = {"document": build_document(sections, plan.order, plan.styles)}
+    extra = {"document": build_document(sections, plan.order, plan.styles, state["request"].links)}
     if "report" in state:
         request = state["request"]
         pairs = suggestions(plan.aliases, state["report"], request.resume, request.jd)
