@@ -1,0 +1,61 @@
+#draftTools {
+  width: min(500px, 94%);
+  background: #fcf9f2;
+  font-size: 15px;
+}
+#draftTools form,
+#draftTools details,
+#draftTools h3,
+#draftTools > p {
+  margin: 22px 0 12px;
+}
+#draftTools label,
+#draftTools small {
+  display: block;
+  color: #645f5a;
+  font-size: 13px;
+  margin: 5px 0;
+}
+#draftTitle {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #c9c4bb;
+  background: white;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 16px;
+}
+#draftTools .black {
+  border-radius: 8px;
+  min-height: 44px;
+  padding-inline: 18px;
+}
+#draftTools .version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid #dcd5ca;
+}
+#draftTools .version-row button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  min-height: 40px;
+}
+#draftTools .remove-draft,
+#draftTools [role="alert"] {
+  color: #982c21;
+}
+#draftTools .version-row span {
+  color: #625e56;
+  font-size: 13px;
+}
+#draftTools .version-row:last-child {
+  margin-top: 20px;
+  padding-bottom: 0;
+}
+.draft-heading {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
