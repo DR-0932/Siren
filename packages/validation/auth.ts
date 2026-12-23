@@ -59,3 +59,9 @@ export function validateGoogleIdentity(payload: unknown) {
 export function validateReminder(body: unknown) {
   return z.object({ enabled: z.boolean() }).safeParse(body);
 }
+
+export {
+  validateRevision,
+  validateTitle,
+  validateRestore,
+} from "./revision.ts";
