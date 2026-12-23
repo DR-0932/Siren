@@ -124,6 +124,9 @@ model UserProfile {
 }
 
 model Resume {
+  isCopy Boolean @default(false)
+  claimed Boolean? @default(false) // null means download history predates tracking
+  deletedAt DateTime?
   pdfData Bytes?
   reportData Bytes?
   agentKey String? @unique
@@ -142,6 +145,7 @@ model Resume {
 
   user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   files ResumeFile[]
+  versions ResumeVersion[]
 
   @@index([userId, createdAt])
   @@map("resumes")
@@ -160,4 +164,20 @@ model ResumeFile {
 
   @@unique([resumeId, format])
   @@map("resume_files")
+}
+
+// Keep each superseded export together with the exact inputs needed to edit it.
+model ResumeVersion {
+  id         String   @id @default(uuid()) @db.Uuid
+  resumeId   String   @db.Uuid
+  version    Int
+  content    Json
+  input      Json
+  pdfData    Bytes
+  reportData Bytes
+  savedAt    DateTime @default(now())
+  resume     Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, version])
+  @@map("resume_versions")
 }

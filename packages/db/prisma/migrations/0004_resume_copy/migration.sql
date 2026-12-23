@@ -1,0 +1,1 @@
+ALTER TABLE "resumes" ADD COLUMN "isCopy" BOOLEAN NOT NULL DEFAULT false;
