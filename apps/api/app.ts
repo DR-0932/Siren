@@ -1,4 +1,5 @@
 import { adminRoutes } from "./routes/admin.ts";
+import { healthRoutes } from "./routes/health.ts";
 import { reminderRoutes } from "./reminders.ts";
 import { jobRoutes } from "./routes/jobs.ts";
 import express, {
@@ -28,6 +29,7 @@ function handleError(
 export function createApp(db: PrismaClient, secret: string) {
   const app = express();
   app.disable("x-powered-by");
+  app.use("/health", healthRoutes(db));
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/auth", authRoutes(db, secret));
   app.use("/api/admin", adminRoutes(db, secret));
