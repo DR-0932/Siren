@@ -1,5 +1,5 @@
 import { createPrismaClient } from "@repo/db";
-import { limits } from "./routes/jobs.ts";
+import { limits } from "./services/quota.ts";
 
 // Run from a trusted operator shell only after confirming the payment.
 async function setTier() {

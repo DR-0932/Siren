@@ -23,6 +23,10 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
   const serviceKey = (process.env.AGENT_SERVICE_KEY = randomUUID());
   const privateKey = randomUUID();
   const secret = "PRIVATE-RESUME-" + randomUUID();
+  const checkpoint = {
+    sections: [{ title: "Header", lines: ["Private source"] }],
+  };
+  let restores = 0;
   let submissions = 0;
   let fail = false;
   const agent = createServer((req, res) => {
@@ -36,10 +40,27 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
         }),
       );
     }
+    if (req.url === "/jobs/revise") return res.writeHead(404).end();
+    if (req.url === "/jobs/restore") {
+      assert.equal(req.headers["x-draft-key"], privateKey);
+      let body = "";
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
+      req.on("end", () => {
+        assert.deepEqual(JSON.parse(body), { message: "Edit", checkpoint });
+        restores++;
+        res.writeHead(202).end();
+      });
+      return;
+    }
     if (req.url === "/jobs/current")
       return res.end(
         JSON.stringify({
           status: "ready",
+          stage: "Preparing the PDF",
+          version: restores + 1,
+          checkpoint,
           document: { text: secret },
           inlineChanges: [secret],
           review: { secret },
@@ -169,6 +190,109 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
   assert.equal((await submit()).status, 202);
   assert.equal((await submit()).status, 202);
   assert.equal((await access("revise", stranger)).status, 404);
+  // Public requests cannot inject state or retrieve the server's checkpoint.
+  async function revise(body: object) {
+    return fetch(url + "/jobs/revise", {
+      method: "POST",
+      headers: {
+        "X-Draft-Key": token,
+        Authorization: "Bearer " + owner,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  assert.equal((await revise({ message: "Edit", checkpoint })).status, 400);
+  assert.equal((await revise({ message: "Edit" })).status, 202);
+  assert.equal((await revise({ message: "Edit" })).status, 409);
+  assert.equal(restores, 1);
+  const restored = await (await access("current")).json();
+  assert.equal(restored.checkpoint, undefined);
+  assert.equal(restored.document.text, secret);
+  // Verify ownership, reversible restores, copy retries and permanent removal.
+  async function manage(
+    path: string,
+    method: string,
+    body?: object,
+    draft = token,
+    bearer = owner,
+    key = randomUUID(),
+  ) {
+    return fetch(url + "/jobs/" + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + bearer,
+        "X-Draft-Key": draft,
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  assert.equal((await access("versions", stranger)).status, 404);
+  assert.equal(
+    (await manage("draft", "DELETE", undefined, token, stranger)).status,
+    404,
+  );
+  assert.equal((await manage("title", "PATCH", { title: "   " })).status, 400);
+  assert.equal(
+    (await manage("title", "PATCH", { title: "Designer" })).status,
+    204,
+  );
+  const versions = await (await access("versions")).json();
+  assert.equal(versions.length, 1);
+  assert.equal(versions[0].version, 1);
+  assert.deepEqual(Object.keys(versions[0]).sort(), [
+    "id",
+    "savedAt",
+    "version",
+  ]);
+  const restore = { versionId: versions[0].id, currentVersion: 2 };
+  assert.equal((await manage("restore", "POST", restore)).status, 204);
+  assert.equal((await manage("restore", "POST", restore)).status, 409);
+  const current = await (await access("current")).json();
+  assert.equal(current.version, 3);
+  assert.equal(current.title, "Designer");
+  assert.deepEqual(
+    (await (await access("versions")).json()).map(
+      (v: { version: number }) => v.version,
+    ),
+    [2, 1],
+  );
+  const beforeCopy = await (await metrics()).json();
+  const copyKey = randomUUID();
+  const copy = await (
+    await manage("duplicate", "POST", undefined, token, owner, copyKey)
+  ).json();
+  assert.notEqual(copy.token, token);
+  assert.deepEqual((await (await metrics()).json()).jobs, beforeCopy.jobs);
+  assert.equal(
+    (
+      await (
+        await manage("duplicate", "POST", undefined, token, owner, copyKey)
+      ).json()
+    ).token,
+    copy.token,
+  );
+  assert.equal(
+    (await (await manage("current", "GET", undefined, copy.token)).json())
+      .title,
+    "Copy of Designer",
+  );
+  assert.equal(
+    (await manage("draft", "DELETE", undefined, copy.token)).status,
+    204,
+  );
+  assert.equal(
+    (await manage("current", "GET", undefined, copy.token)).status,
+    404,
+  );
+  const deleted = await db.resume.findUniqueOrThrow({
+    where: { id: copy.token },
+  });
+  assert.equal(deleted.pdfData, null);
+  assert.equal(deleted.content, null);
+  assert.deepEqual(deleted.input, {});
   agent.close();
   assert.equal((await (await access("current")).json()).document.text, secret);
   const beforeDownload = await (await metrics()).json();
@@ -179,6 +303,7 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
   assert.equal(afterDownload.jobs.claimed, beforeDownload.jobs.claimed + 1);
   assert.equal(afterDownload.jobs.unclaimed, beforeDownload.jobs.unclaimed - 1);
   await db.user.update({ where: { id: user.id }, data: { tier: "FREE" } });
+  assert.equal((await access("versions")).status, 402);
   assert.equal((await access("download/pdf")).status, 402);
   assert.ok(!(await (await access("current")).text()).includes(secret));
 });
