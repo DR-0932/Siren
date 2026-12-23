@@ -258,6 +258,11 @@ export function jobRoutes(db: PrismaClient, secret: string) {
     });
     const bytes = pdf ? saved?.pdfData : saved?.reportData;
     if (!bytes) return res.sendStatus(404);
+    // Record one PDF claim without changing the updatedAt revision lock.
+    if (pdf && req.method === "GET") {
+      await db.$executeRaw`UPDATE resumes SET claimed = true
+        WHERE id = ${id.data}::uuid AND claimed IS DISTINCT FROM true`;
+    }
     res
       .type(pdf ? "application/pdf" : "application/json")
       .send(Buffer.from(bytes));
