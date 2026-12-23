@@ -54,7 +54,11 @@ export async function sendReminders(db: PrismaClient) {
       email: true,
       tier: true,
       unsubscribeKey: true,
-      resumes: { where: { status: "DONE" }, select: { id: true }, take: 1 },
+      resumes: {
+        where: { status: "DONE", deletedAt: null },
+        select: { id: true },
+        take: 1,
+      },
     },
     take: 25,
     orderBy: { reminderDue: "asc" },
