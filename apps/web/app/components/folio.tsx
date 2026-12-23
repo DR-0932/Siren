@@ -17,6 +17,7 @@ import { Builder } from "./builder";
 import { Workspace } from "./workspace";
 
 type Account = {
+  admin: boolean;
   email: string;
   drafts: { id: string; createdAt: string }[];
   reminders: boolean;
@@ -24,12 +25,19 @@ type Account = {
 
 // Refresh profile, library and consent from the authenticated owner.
 async function accountDetails(): Promise<Account> {
-  const { user } = await read<{ user: { email: string } }>("/api/auth/me");
+  const { user } = await read<{ user: { email: string; role: string } }>(
+    "/api/auth/me",
+  );
   const [drafts, settings] = await Promise.all([
     read<Account["drafts"]>("/jobs/library"),
     read<{ enabled: boolean }>("/reminders"),
   ]);
-  return { email: user.email, drafts, reminders: settings.enabled };
+  return {
+    admin: user.role === "ADMIN",
+    email: user.email,
+    drafts,
+    reminders: settings.enabled,
+  };
 }
 
 // Revoke this tab's session even when the network is unavailable.
@@ -234,6 +242,7 @@ export function Folio({ workspace = false }: { workspace?: boolean }) {
             onClick={() => menu.current?.hidePopover()}
           >
             <Link href="/">Home</Link>
+            {account?.admin && <Link href="/admin">Admin dashboard</Link>}
             <Link href="/#features">Features</Link>
             <Link href="/#guide">How it works</Link>
             <button onClick={build}>Build a resume ↗</button>

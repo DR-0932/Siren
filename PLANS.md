@@ -98,3 +98,10 @@ Verified ₹14.99 in the locked preview response and reminder template. All seve
 - Moved the landing page, auth, builder and workspace to apps/web using React, TypeScript, Tailwind CSS and GSAP ScrollTrigger. Next.js serves port 3001 and forwards API requests to Express on 3002. Removed browser assets and page routes from the agent. Added regression checks for the removed endpoints.
 - Web lint, production build, web and API type checks, 7 API tests and 11 agent tests passed. Chrome passed at 320, 390, 768 and 1440 pixels after fixing questionnaire focus. Verified scroll effects and reduced motion.
 - Chrome with a temporary PostgreSQL database, real Express API and simulated generation passed signup, locked preview, paid access, revision, download, sign-in and reopening a draft. Confirmed the running development website and auth proxy respond. Next release check requires a configured Google account and authorization for live model use.
+
+### Read-only admin dashboard · 23 December 2026
+
+- Added /admin for active ADMIN sessions. The web menu uses the current profile and Express checks the live role on every metrics request. The dashboard refreshes every minute.
+- Paid accounts use assigned tiers 1–3. Claims track the first authorized GET for an available PDF. Existing drafts start with unknown claim history. Copies created before copy tracking may inflate historical usage.
+- Verified all four migrations on disposable PostgreSQL, API tests including access, plan counts and repeated PDF downloads, web and API type checks, web lint and production build. Chromium verified signed-out and non-admin denial, admin refresh, 30-day rows and page widths at 320, 390, 768 and 1440 pixels.
+- Next release step is to apply 0003_pdf_claim and 0004_resume_copy and regenerate Prisma Client before starting the updated API. Use an existing ADMIN account. Deployment and live payment verification were skipped. Receipt-based reporting depends on the payment ledger.
