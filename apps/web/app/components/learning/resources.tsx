@@ -1,3 +1,4 @@
+import { useResourcePreferences } from "./preferences";
 import catalog from "./catalog.json";
 import styles from "./resources.module.css";
 
@@ -17,6 +18,7 @@ function supported(skill: string): skill is keyof typeof catalog {
 
 // Keep job gaps first and omit groups without curated links.
 export function Resources({ topics }: { topics?: Topics }) {
+  const { expanded, setExpanded } = useResourcePreferences();
   const available = groups
     .map(([key, title]) => ({
       key,
@@ -30,6 +32,14 @@ export function Resources({ topics }: { topics?: Topics }) {
   return (
     <section className={styles.panel} aria-label="Learning resources">
       <h3>Learning resources</h3>
+      <label className={styles.preference}>
+        <input
+          type="checkbox"
+          checked={expanded}
+          onChange={(event) => setExpanded(event.target.checked)}
+        />
+        Show links by default
+      </label>
       {available.map(({ key, title, skills }) => (
         <div key={key}>
           <h4>{title}</h4>
@@ -40,7 +50,7 @@ export function Resources({ topics }: { topics?: Topics }) {
             </p>
           )}
           {skills.map((skill) => (
-            <details key={skill}>
+            <details key={skill + String(expanded)} open={expanded}>
               <summary>{skill}</summary>
               <div className={styles.links}>
                 {Object.entries(catalog[skill]).map(([label, url]) => (
