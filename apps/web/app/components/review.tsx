@@ -243,42 +243,65 @@ export function Summary({ review }: { review: Review }) {
   const exp = match.experience;
   return (
     <section id="review">
-      {review.fit && (
-        <>
+      <section className="role-fit" aria-label="Role fit">
+        <div className="fit-heading">
           <h3>Role fit</h3>
-          <p>{review.fit.verdict}</p>
-        </>
-      )}
-      {match.score != null && (
-        <>
-          <h3>Alignment</h3>
-          <p>{match.score}%</p>
-        </>
-      )}
-      <h3>Missing skills</h3>
-      <p>
-        {match.missing.join(", ") ||
-          (match.matched.length ? "None" : "No JD skills detected")}
-      </p>
-      <h3>Matched skills</h3>
-      <p>{match.matched.join(", ") || "None"}</p>
-      {exp.required_years != null && (
-        <>
-          <h3>Experience</h3>
-          <p>
-            {exp.reported_years == null
-              ? "Not specified"
-              : exp.reported_years + " years listed"}{" "}
-            · {exp.required_years} years required
-          </p>
-        </>
-      )}
-      {!!review.fit?.gaps.length && (
-        <>
-          <h3>Other gaps</h3>
-          <p>{review.fit.gaps.join(" · ")}</p>
-        </>
-      )}
+          {review.fit && <span>{review.fit.verdict}</span>}
+        </div>
+        {match.score != null && (
+          <div>
+            <div className="fit-heading">
+              <span>Alignment</span>
+              <strong>{match.score}%</strong>
+            </div>
+            <div className="fit-track" aria-hidden="true">
+              <div style={{ width: match.score + "%" }} />
+            </div>
+          </div>
+        )}
+        {match.missing.length + match.matched.length === 0 ? (
+          <p>No skills detected in the job description.</p>
+        ) : (
+          (["missing", "matched"] as const).map((group) => (
+            <div key={group}>
+              <h4>
+                {group === "missing" ? "Missing skills" : "Matched skills"}{" "}
+                <span>{match[group].length}</span>
+              </h4>
+              {match[group].length > 0 ? (
+                <ul className={`fit-skills ${group}`}>
+                  {match[group].map((skill) => (
+                    <li key={skill}>{skill}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>None</p>
+              )}
+            </div>
+          ))
+        )}
+        {exp.required_years != null && (
+          <div>
+            <h4>Experience</h4>
+            <p>
+              {exp.reported_years == null
+                ? "Not specified"
+                : exp.reported_years + " years listed"}{" "}
+              · {exp.required_years} years required
+            </p>
+          </div>
+        )}
+        {!!review.fit?.gaps.length && (
+          <div className="fit-gaps">
+            <h4>Other gaps</h4>
+            <ul>
+              {review.fit.gaps.map((gap, index) => (
+                <li key={index}>{gap}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
       <Resources topics={review.resources} />
     </section>
   );

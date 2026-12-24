@@ -197,3 +197,8 @@ Prioritize job tracking, job URL import, skill gap guidance, interview preparati
 - Zustand manages the default expansion setting. A 30-day SameSite=Lax cookie scoped to /workspace stores only a boolean and uses Secure on HTTPS. Existing authentication is unchanged.
 - All 24 agent tests and 8 API tests passed, including source versus draft evidence and saved topic retrieval on disposable PostgreSQL. API type checking, web lint and production build passed. Chromium with synthetic API responses verified keyboard expansion, 16 links, preference reload, JD-only and legacy reports, and panel widths at 320, 390, 768 and 1440 pixels.
 - Next step is to extend the catalog as supported skills grow and periodically check external destinations. No paid model calls or deployment.
+
+### Workspace review styling · 24 December 2026
+
+- Removed the full-width dock gradient and kept the floating edit form interactive. Role fit now groups the verdict, alignment bar, skill counts, experience and individual gaps in one card.
+- Web lint and type checks passed. Chromium verified the transparent dock and review flow with synthetic data. Inspected the rendered role fit card. Next check is user feedback on the local workspace.

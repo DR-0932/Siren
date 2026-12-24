@@ -503,9 +503,10 @@ pre {
   left: 0;
   right: 0;
   padding: 24px 12px max(15px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, #f8f8f6 42%);
+  pointer-events: none;
 }
 #chat {
+  pointer-events: auto;
   max-width: 710px;
   margin: auto;
 }
@@ -1012,4 +1013,86 @@ header #actions {
   header #report {
     font-size: 11px;
   }
+}
+
+.role-fit {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.fit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fit-heading h3 {
+  font-size: 19px;
+}
+.fit-heading h3 + span {
+  background: #f3f1ec;
+  color: #504a42;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fit-heading strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.fit-track {
+  margin-top: 6px;
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ebece9;
+}
+.fit-track div {
+  height: 100%;
+  background: #26715c;
+  border-radius: inherit;
+}
+.role-fit h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.role-fit h4 span {
+  margin-left: 4px;
+  color: #686864;
+  font-weight: 400;
+}
+.fit-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.fit-skills li {
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 13px;
+  max-width: 100%;
+  color: #175944;
+  background: #eaf5ef;
+}
+.fit-skills.missing li {
+  background: #fff1df;
+  color: #884810;
+}
+.fit-gaps {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.fit-gaps ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: #504f4d;
+}
+.fit-gaps li + li {
+  margin-top: 6px;
 }
