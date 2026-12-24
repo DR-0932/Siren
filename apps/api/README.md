@@ -55,10 +55,20 @@ Set RESEND_API_KEY and REMINDER_FROM for a verified sender. A separate opt-in sc
 
 ### Operations
 
-The agent keeps edits available for one hour after processing. The API saves the latest completed preview, PDF and report in PostgreSQL. The saved resume selector restores access after login. Protect database backups, restrict operator access and set a retention policy before production. Run one worker instance for this pilot. Account creation limits alone do not prevent users from registering multiple accounts. Set a provider spending limit and monitor queue load before opening free generation to the public.
+The agent caches edits for one hour. For new drafts the API restores expired sessions from a private PostgreSQL checkpoint. See the [deployment guide](../../deploy/README.md). The API saves the latest completed preview, PDF and report in PostgreSQL. The saved resume selector restores access after login. Protect database backups, restrict operator access and set a retention policy before production. Run one worker instance for this pilot. Account creation limits alone do not prevent users from registering multiple accounts. Set a provider spending limit and monitor queue load before opening free generation to the public.
 
 ### Local demo accounts
 
 Apply `packages/db/prisma/upgrades/tester.sql` once after the paid-access upgrade on existing databases. Generate Prisma Client again and restart the API. Fresh schema pushes already include TESTER.
 
 Create a dedicated account through normal signup. From apps/api, point DATABASE_URL at the test database and run `node --env-file-if-exists=.env set-tier.ts demo@example.test TESTER`. Only trusted operators can assign this tier. TESTER removes the resume count limit and unlocks the account's own documents. Provider charges, queue limits and account isolation still apply. Use FREE to revoke access. Keep passwords out of source control.
+
+## Deployment health checks
+
+Point the process liveness probe at `GET /health/live` on Express. A running process returns 204 even when a dependency is unavailable. Use `GET /health/ready` to decide whether to route traffic. It returns 204 when Prisma can read the resume table and the private agent accepts the gateway key with both queue tasks running. A dependency failure returns 503. Keep probes on the internal service network. The checks do not call the paid model or confirm provider credentials. Verify those separately before launch.
+
+## Resume library
+
+Authenticated requests use the current X-Draft-Key. GET /jobs/versions returns previous version IDs, numbers and timestamps. POST /jobs/restore accepts versionId and currentVersion. It saves the current export and restores the selected snapshot as a new version. A stale version returns 409. PATCH /jobs/title accepts a title up to 100 characters.
+
+POST /jobs/duplicate requires an Idempotency-Key UUID and uses one plan slot. DELETE /jobs/draft clears the saved files, input, preview and history. The quota record remains. The private worker cache expires independently after one hour.

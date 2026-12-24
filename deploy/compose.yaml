@@ -1,0 +1,37 @@
+services:
+  agent:
+    build:
+      context: ..
+      dockerfile: deploy/agent.Dockerfile
+    environment:
+      AGENT_SERVICE_KEY: ${AGENT_SERVICE_KEY:?Set AGENT_SERVICE_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY}
+    volumes:
+      - worker-data:/srv/data
+    restart: unless-stopped
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    depends_on:
+      - agent
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      AGENT_SERVICE_KEY: ${AGENT_SERVICE_KEY:?Set AGENT_SERVICE_KEY}
+      AGENT_URL: http://agent:8011
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      REMINDER_FROM: ${REMINDER_FROM:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-3002}:3002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  worker-data:

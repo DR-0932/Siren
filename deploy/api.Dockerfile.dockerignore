@@ -1,0 +1,16 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/api/*.ts
+!apps/api/package.json
+!apps/api/services/**
+!apps/api/controllers/**
+!apps/api/clients/**
+!apps/api/routes/**
+!packages/db/*.ts
+!packages/db/package.json
+!packages/db/prisma/**
+!packages/validation/*.ts
+!packages/validation/package.json
+**/*.test.ts

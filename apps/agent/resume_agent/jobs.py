@@ -11,6 +11,7 @@ from time import monotonic
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
 
+from resume_agent.checkpoints import Checkpoint
 from resume_agent.reporting.changes import inline_changes
 from resume_agent.orchestration.workflow import Request, parse
 from resume_agent.paths import ROOT
@@ -76,7 +77,7 @@ class JobQueue:
         self.check_capacity(revision=bool(token))
         if token:
             job = self.get(token)
-            if not job.pdf or job.status in ("queued", "processing"):
+            if not job.document or job.status in ("queued", "processing"):
                 raise HTTPException(409, "Wait for the current draft to finish.")
         else:
             token = secrets.token_urlsafe(32)
@@ -84,6 +85,22 @@ class JobQueue:
         job.status, job.stage, job.error = "queued", "Waiting in the queue", ""
         self.pending.put_nowait((token, instruction))
         return token
+
+    # Resume a missing job under its server-owned token without replacing a live edit.
+    def restore(self, token: str, saved: Checkpoint, instruction: str):
+        existing = self.jobs.get(token)
+        if existing and (
+            existing.status in ("queued", "processing") or existing.expires > monotonic()
+        ):
+            raise HTTPException(409, "This draft is already active.")
+        self.check_capacity(revision=bool(existing))
+        self.jobs[token] = Job(
+            body=saved.body,
+            sections=saved.sections,
+            document=saved.document,
+            version=saved.version,
+        )
+        self.pending.put_nowait((token, instruction))
 
     # Reject expired links without disclosing any other user's jobs.
     def get(self, token):
@@ -115,7 +132,7 @@ class JobQueue:
                 previous = job.document
                 if previous is None and job.body.resume:
                     source = parse({"request": job.body})["sections"]
-                    previous = build_document(source, range(1, len(source)), [])
+                    previous = build_document(source, range(1, len(source)), [], job.body.links)
                 job.inline_changes = inline_changes(previous, draft["document"]) if previous else []
                 job.pdf, job.document, job.sections = pdf, draft["document"], sections
                 job.report, job.note = draft["report"], change

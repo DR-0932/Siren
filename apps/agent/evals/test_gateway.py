@@ -14,8 +14,17 @@ class GatewayBoundary(TestCase):
     def test_private_routes(self):
         secret = "synthetic-key-" * 4
         with patch.dict(os.environ, AGENT_SERVICE_KEY=secret), TestClient(app) as client:
-            for path in ("/generate", "/generate/pdf", "/generate/report", "/generate/bundle",
-                         "/run", "/chat", "/jobs", "/jobs/revise"):
+            for path in (
+                "/generate",
+                "/generate/pdf",
+                "/generate/report",
+                "/generate/bundle",
+                "/run",
+                "/chat",
+                "/jobs",
+                "/jobs/revise",
+                "/jobs/restore",
+            ):
                 with self.subTest(path=path):
                     self.assertEqual(client.post(path).status_code, 403)
             for path in ("/jobs/current", "/jobs/download/pdf", "/jobs/download/json"):
@@ -23,6 +32,8 @@ class GatewayBoundary(TestCase):
                     response = client.get(path, headers={"X-Draft-Key": "guess"})
                     self.assertEqual(response.status_code, 403)
             headers = {"X-Agent-Service-Key": secret}
+            self.assertEqual(client.get("/health/ready").status_code, 403)
+            self.assertEqual(client.get("/health/ready", headers=headers).status_code, 204)
             self.assertEqual(client.get("/openapi.json", headers=headers).status_code, 200)
 
             for path in ("/", "/workspace", "/assets/app.js", "/docs", "/redoc"):

@@ -1,67 +1,13 @@
+import { publishVersion } from "../services/versions.ts";
+import { reserve } from "../services/quota.ts";
+import { libraryRoutes } from "./library.ts";
+import { agent } from "../clients/jobAgent.ts";
+import { requestRevision } from "../controllers/revision.ts";
 import { starterPrice } from "../pricing.ts";
 import express, { Router, type Request, type Response } from "express";
 import { type PrismaClient } from "@repo/db";
 import { validateDraftId } from "@repo/validation";
 import { authControllers } from "../controllers/auth_controllers.ts";
-
-// A free account can prepare one locked preview. It counts toward a later upgrade.
-export const limits = {
-  FREE: 1,
-  TIER_1: 3,
-  TIER_2: 10,
-  TIER_3: 50,
-  TESTER: Infinity,
-};
-
-// Forward only explicitly supported endpoints and server-owned credentials.
-async function agent(
-  path: string,
-  key?: string,
-  body?: Buffer | string,
-  type?: string,
-) {
-  const secret = process.env.AGENT_SERVICE_KEY;
-  if (!secret || secret.length < 32) throw new Error("Agent is not configured");
-  const headers = new Headers({ "X-Agent-Service-Key": secret });
-  if (key) headers.set("X-Draft-Key", key);
-  if (type) headers.set("Content-Type", type);
-  return fetch(
-    new URL(path, process.env.AGENT_URL ?? "http://127.0.0.1:8000"),
-    {
-      headers,
-      method: body ? "POST" : "GET",
-      body: typeof body === "string" || !body ? body : new Uint8Array(body),
-      redirect: "error",
-      signal: AbortSignal.timeout(45000),
-    },
-  );
-}
-
-// Serialize creation per owner. Network calls stay outside the transaction.
-async function reserve(db: PrismaClient, userId: string, requestKey: string) {
-  return db.$transaction(async (tx) => {
-    const user = await tx.user.update({
-      where: { id: userId },
-      data: { updatedAt: new Date() },
-      select: { tier: true },
-    });
-    const existing = await tx.resume.findUnique({
-      where: { userId_requestKey: { userId, requestKey } },
-    });
-    if (existing) return { draft: existing, created: false };
-    const limit = limits[user.tier];
-    if (Number.isFinite(limit)) {
-      const used = await tx.resume.count({
-        where: { userId, status: { not: "FAILED" } },
-      });
-      if (used >= limit) return null;
-    }
-    const draft = await tx.resume.create({
-      data: { userId, requestKey, title: "Resume", input: {} },
-    });
-    return { draft, created: true };
-  });
-}
 
 // Persist the complete version before exposing it or scheduling an email.
 export async function syncDraft(db: PrismaClient, id: string) {
@@ -74,20 +20,27 @@ export async function syncDraft(db: PrismaClient, id: string) {
   if (response.status === 404) {
     await db.resume.updateMany({
       where: { id, updatedAt: draft.updatedAt },
-      data: { status: draft.content ? "DONE" : "FAILED" },
+      data: {
+        status: draft.content ? "DONE" : "FAILED",
+        error: "The job was interrupted. Please try again.",
+      },
     });
     return;
   }
   if (!response.ok) throw new Error("Draft unavailable");
-  const job = await response.json();
-  if (job.status === "failed" && !job.document) {
+  // Keep original inputs and editing state out of the browser and downloads.
+  const { checkpoint, ...job } = await response.json();
+  if (job.status === "failed") {
     await db.resume.updateMany({
       where: { id, updatedAt: draft.updatedAt },
-      data: { status: draft.content ? "DONE" : "FAILED" },
+      data: {
+        status: draft.content ? "DONE" : "FAILED",
+        error: "This edit failed. Your last saved draft is unchanged.",
+      },
     });
     return;
   }
-  if (!job.document || !["ready", "failed"].includes(job.status)) return;
+  if (!job.document || job.status !== "ready") return;
   const files = await Promise.all(
     ["pdf", "json"].map(async (kind) => {
       const file = await agent("/jobs/download/" + kind, draft.agentKey!);
@@ -95,14 +48,13 @@ export async function syncDraft(db: PrismaClient, id: string) {
       return new Uint8Array(await file.arrayBuffer());
     }),
   );
-  await db.resume.updateMany({
-    where: { id, status: "PROCESSING", updatedAt: draft.updatedAt },
-    data: {
-      status: "DONE",
-      content: job,
-      pdfData: files[0],
-      reportData: files[1],
-    },
+  await publishVersion(db, id, draft.updatedAt, {
+    status: "DONE",
+    content: job,
+    error: null,
+    ...(checkpoint ? { input: checkpoint } : {}),
+    pdfData: files[0],
+    reportData: files[1],
   });
 }
 
@@ -195,7 +147,7 @@ export function jobRoutes(db: PrismaClient, secret: string) {
     const userId = res.locals.user.id;
     const id = validateDraftId(req.get("X-Draft-Key"));
     if (!id.success) return res.sendStatus(404);
-    const where = { id: id.data, userId };
+    const where = { id: id.data, userId, requestKey: { not: null } };
     const draft = await db.resume.findUnique({
       where,
       select: {
@@ -230,26 +182,22 @@ export function jobRoutes(db: PrismaClient, secret: string) {
         });
       const saved = await db.resume.findUnique({
         where: { ...where, user: { tier: { not: "FREE" } } },
-        select: { content: true },
+        select: { content: true, error: true, title: true },
       });
       if (!saved) return res.sendStatus(403);
+      if (saved.content && typeof saved.content === "object") {
+        return res.json({
+          ...saved.content,
+          title: saved.title,
+          error: saved.error ?? "",
+        });
+      }
       return res.json(saved.content);
     }
     if (draft.status !== "DONE") return res.sendStatus(409);
     if (req.path === "/revise") {
       if (!draft.agentKey) return res.sendStatus(410);
-      const response = await agent(
-        "/jobs/revise",
-        draft.agentKey,
-        JSON.stringify(req.body),
-        "application/json",
-      );
-      if (!response.ok)
-        return res.status(response.status).json({
-          detail: "Edit unavailable. The editing session may have expired.",
-        });
-      await db.resume.update({ where, data: { status: "PROCESSING" } });
-      return res.status(202).json({ status: "queued" });
+      return requestRevision(db, where, draft.agentKey, req, res);
     }
     const pdf = req.path === "/download/pdf";
     const saved = await db.resume.findUnique({
@@ -258,6 +206,11 @@ export function jobRoutes(db: PrismaClient, secret: string) {
     });
     const bytes = pdf ? saved?.pdfData : saved?.reportData;
     if (!bytes) return res.sendStatus(404);
+    // Record one PDF claim without changing the updatedAt revision lock.
+    if (pdf && req.method === "GET") {
+      await db.$executeRaw`UPDATE resumes SET claimed = true
+        WHERE id = ${id.data}::uuid AND claimed IS DISTINCT FROM true`;
+    }
     res
       .type(pdf ? "application/pdf" : "application/json")
       .send(Buffer.from(bytes));
@@ -270,7 +223,7 @@ export function jobRoutes(db: PrismaClient, secret: string) {
         status: { not: "FAILED" },
         requestKey: { not: null },
       },
-      select: { id: true, createdAt: true },
+      select: { id: true, title: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     });
     res.json(drafts);
@@ -280,6 +233,7 @@ export function jobRoutes(db: PrismaClient, secret: string) {
     express.raw({ type: "multipart/form-data", limit: "24mb" }),
     create,
   );
+  router.use(libraryRoutes(db));
   router.get(["/current", "/download/pdf", "/download/json"], access);
   router.post("/revise", access);
   return router;

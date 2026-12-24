@@ -1,0 +1,7 @@
+**
+!apps/agent/main.py
+!apps/agent/pyproject.toml
+!apps/agent/uv.lock
+!apps/agent/resume_agent/**
+**/__pycache__/**
+**/.env*

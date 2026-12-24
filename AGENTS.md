@@ -19,6 +19,7 @@ Read [PLANS.md](PLANS.md) for milestone scope, acceptance criteria and verificat
 - Keep Express route registration in `apps/api/routes` and named handlers in `apps/api/controllers`. Type Express parameters explicitly. Keep synchronous helpers synchronous.
 - Put Zod schemas and parsing in `packages/validation`. Import the validators through `@repo/validation`.
 - Use Prisma Client through `@repo/db`. Pass the client into the application so tests can use an isolated database. Regenerate the client after schema changes. Never edit generated files.
+- Group files by feature and responsibility. Separate UI, request handlers, business logic, storage and test fixtures. Keep entry points focused on wiring. Split unrelated responsibilities before extending a large file.
 - Add a short purpose comment above each named function. Use descriptive names, separate logical steps with blank lines and keep changes easy to review.
 - Keep LangGraph retries bounded. Preserve candidate facts and distinguish job requirements from verified experience. Use synthetic examples in tests. Never log secrets or personal resume data.
 

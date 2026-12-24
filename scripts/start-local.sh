@@ -12,9 +12,9 @@ if ! pg_ctl -D "$state/db" status >/dev/null; then
   pg_ctl -D "$state/db" -l "$state/postgres.log" -o "-k $state -h ''" start
 fi
 export DATABASE_URL="postgresql://$(id -un)@localhost/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$state")"
-if [[ ! -f "$state/schema-ready" ]]; then
+if [[ ! -f "$state/schema-ready-v4" ]]; then
   pnpm --filter @repo/db exec prisma db push --config prisma7.config.ts
-  touch "$state/schema-ready"
+  touch "$state/schema-ready-v4"
 fi
 for key in JWT_SECRET AGENT_SERVICE_KEY; do
   if [[ ! -s "$state/$key" ]]; then openssl rand -hex 32 > "$state/$key"; fi

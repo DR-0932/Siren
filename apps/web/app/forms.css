@@ -870,8 +870,7 @@ pre {
   padding-left: 0.5em;
 }
 
-.account,
-#accountForm {
+.account {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -879,12 +878,6 @@ pre {
 }
 .account {
   padding-block: 16px;
-}
-#accountForm input {
-  min-width: 0;
-  padding: 10px;
-  border: 1px solid #bbb;
-  border-radius: 8px;
 }
 #locked {
   margin: 32px auto;
@@ -922,10 +915,6 @@ pre {
   width: auto;
   max-width: 100%;
 }
-.account #accountForm input {
-  width: 190px;
-  max-width: 100%;
-}
 .account #remind {
   width: auto;
 }
@@ -938,9 +927,6 @@ pre {
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
-  .account #accountForm input {
-    width: 100%;
-  }
   #locked {
     padding: 24px;
   }

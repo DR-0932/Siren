@@ -3,6 +3,9 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./forms.css" layer(components);
 @import "./folio.css" layer(components);
+/* Account controls share the Folio palette and typography. */
+@import "./account.css" layer(components);
+@import "./draft-tools.css" layer(components);
 
 @theme inline {
   --font-sans: var(--font-geist-sans);

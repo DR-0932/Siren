@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { authorized, json, message, read } from "../client";
-import { Modal } from "./modal";
+import { DraftTools } from "./draft-tools";
 import {
   Changes,
   Preview,
@@ -14,6 +14,7 @@ import {
 
 type Ready = {
   status: "ready" | "failed";
+  title: string;
   document: DraftDocument;
   version: number;
   review: Review;
@@ -39,7 +40,8 @@ type Locked = {
 type Job =
   | Ready
   | Locked
-  | { status: "processing" | "queued"; stage: string }
+  | { status: "processing"; stage: string }
+  | { status: "queued"; stage: string }
   | { status: "failed"; error: string };
 type View = "review" | "scores" | "changes" | "resume";
 
@@ -92,7 +94,7 @@ export function Workspace({
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
-        if ("stage" in current) {
+        if (current.status === "queued" || current.status === "processing") {
           setStage(current.stage);
           timer = setTimeout(poll, 1500);
           return;
@@ -203,9 +205,11 @@ export function Workspace({
     <main id="workspace">
       <div className="desk">
         <div className="meta flex flex-wrap items-center justify-between gap-2">
-          <span>Resume / Version {job.version}</span>
-          <button id="history" onClick={() => setLog(true)}>
-            Revision history
+          <span className="draft-heading">
+            {job.title || "Resume"} / Version {job.version}
+          </span>
+          <button id="history" disabled={busy} onClick={() => setLog(true)}>
+            Manage & history
           </button>
           <div className="flex items-center gap-4">
             <button
@@ -306,15 +310,12 @@ export function Workspace({
         </form>
       </div>
       {log && (
-        <Modal id="log" title="Revision history" close={() => setLog(false)}>
-          <div id="messages">
-            {history.length ? (
-              history.map((item, i) => <p key={i}>{item}</p>)
-            ) : (
-              <p>Your draft is ready for edits.</p>
-            )}
-          </div>
-        </Modal>
+        <DraftTools
+          title={job.title || "Resume"}
+          version={job.version}
+          history={history}
+          close={() => setLog(false)}
+        />
       )}
     </main>
   );
