@@ -16,6 +16,7 @@ Read [PLANS.md](PLANS.md) for milestone scope, acceptance criteria and verificat
 ## Architecture and conventions
 
 - Use pnpm from the repository root. Use uv and the locked Python environment in `apps/agent`.
+- Run all Git staging, commit and GitHub push commands from the `my-app/` repository root. Verify the root with `git rev-parse --show-toplevel` before staging changes.
 - Keep Express route registration in `apps/api/routes` and named handlers in `apps/api/controllers`. Type Express parameters explicitly. Keep synchronous helpers synchronous.
 - Put Zod schemas and parsing in `packages/validation`. Import the validators through `@repo/validation`.
 - Use Prisma Client through `@repo/db`. Pass the client into the application so tests can use an isolated database. Regenerate the client after schema changes. Never edit generated files.
