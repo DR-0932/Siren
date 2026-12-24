@@ -16,7 +16,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.ts",
-    "test": "node --test *.test.ts",
+    "test": "node --test --test-concurrency=1 *.test.ts",
     "check-types": "tsc --noEmit"
   }
 }
