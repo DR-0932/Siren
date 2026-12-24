@@ -6,7 +6,21 @@ from resume_agent.scoring.learning import persist, proposals, verify
 from resume_agent.scoring.skills import extract, vocabulary
 
 
-# Report evidence from the original candidate submission.
+# Keep learning topics tied to source evidence across all draft revisions.
+def learning_topics(request, names):
+    requested = extract(request.jd, names)
+    existing = extract(request.resume, names)
+    if not request.resume.strip():
+        return {"topics": sorted(requested)}
+
+    return {
+        "missing": sorted(requested - existing),
+        "matched": sorted(requested & existing),
+        "additional": sorted(existing - requested),
+    }
+
+
+# Score the draft separately from the source-based learning suggestions.
 async def analyze(state):
     request, result = state["request"], state["result"]
     review = state["review"]
@@ -43,6 +57,7 @@ async def analyze(state):
         "skills": sorted(evidence),
         "evidence": evidence,
         "learning": learning,
+        "resources": learning_topics(request, names),
         "added": added,
         "suggested_aliases": result.get("suggested_aliases", []),
         "scoring": "80% recognized JD skills, 20% explicit years. Missing criteria excluded.",

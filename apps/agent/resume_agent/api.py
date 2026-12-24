@@ -317,6 +317,7 @@ def current(request: WebRequest, token: str = Header(alias="X-Draft-Key")):
                     "sections",
                     "changes",
                     "comparison",
+                    "resources",
                 )
             },
         )
