@@ -1,3 +1,4 @@
+import { Resources, type Topics } from "./learning/resources";
 import { ResumeText, type TextRun } from "./resume-text";
 import { useState, type ReactNode } from "react";
 
@@ -10,6 +11,7 @@ type Change = {
   spans?: Record<Side, { changed: boolean; text: string }[]>;
 };
 export type Review = {
+  resources?: Topics;
   subject: string;
   skills: string[];
   sections: { section: string; score: number }[];
@@ -235,6 +237,7 @@ export function Summary({ review }: { review: Review }) {
             : review.skills.join(", ") || "None detected"}
         </p>
         <Scores review={review} />
+        <Resources topics={review.resources} />
       </section>
     );
   const exp = match.experience;
@@ -276,6 +279,7 @@ export function Summary({ review }: { review: Review }) {
           <p>{review.fit.gaps.join(" · ")}</p>
         </>
       )}
+      <Resources topics={review.resources} />
     </section>
   );
 }

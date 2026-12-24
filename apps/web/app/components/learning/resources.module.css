@@ -1,0 +1,36 @@
+.panel {
+  min-width: 0;
+  font-size: 14px;
+}
+.panel h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.panel p {
+  color: #555;
+  padding-bottom: 8px;
+}
+.panel details {
+  border-top: 1px solid var(--line);
+}
+.panel summary {
+  cursor: pointer;
+  padding: 11px 0;
+  font-weight: 600;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+.links a {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #eef5f2;
+  color: #155744;
+  font-size: 13px;
+}
+.links a:hover {
+  text-decoration: underline;
+}

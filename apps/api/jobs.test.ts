@@ -63,7 +63,7 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
           checkpoint,
           document: { text: secret },
           inlineChanges: [secret],
-          review: { secret },
+          review: { secret, resources: { missing: ["Docker"] } },
         }),
       );
     res.end(secret);
@@ -209,6 +209,9 @@ test("owner access, persistence and tier quotas", async function paidAccess(t) {
   const restored = await (await access("current")).json();
   assert.equal(restored.checkpoint, undefined);
   assert.equal(restored.document.text, secret);
+  assert.deepEqual(restored.review.resources, { missing: ["Docker"] });
+  const saved = await (await access("current")).json();
+  assert.deepEqual(saved.review.resources, restored.review.resources);
   // Verify ownership, reversible restores, copy retries and permanent removal.
   async function manage(
     path: string,

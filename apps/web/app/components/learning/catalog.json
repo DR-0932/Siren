@@ -1,0 +1,26 @@
+{
+  "React": {
+    "YouTube tutorial": "https://www.youtube.com/watch?v=u6gSSpfsoOQ",
+    "Roadmap": "https://roadmap.sh/react",
+    "Study notes": "https://react.dev/learn",
+    "Interview questions": "https://www.geeksforgeeks.org/reactjs/react-interview-questions/"
+  },
+  "Docker": {
+    "YouTube tutorial": "https://www.youtube.com/watch?v=fqMOX6JJhGo",
+    "Roadmap": "https://roadmap.sh/docker",
+    "Study notes": "https://docs.docker.com/get-started/",
+    "Interview questions": "https://www.geeksforgeeks.org/devops/docker-interview-questions/"
+  },
+  "Python": {
+    "YouTube tutorial": "https://www.youtube.com/watch?v=rfscVS0vtbw",
+    "Roadmap": "https://roadmap.sh/python",
+    "Study notes": "https://docs.python.org/3/tutorial/",
+    "Interview questions": "https://www.geeksforgeeks.org/python/python-interview-questions/"
+  },
+  "AWS": {
+    "YouTube tutorial": "https://www.youtube.com/watch?v=U3VSJhaC4kc",
+    "Roadmap": "https://roadmap.sh/aws",
+    "Study notes": "https://aws.amazon.com/getting-started/",
+    "Interview questions": "https://www.geeksforgeeks.org/cloud-computing/aws-interview-questions/"
+  }
+}
