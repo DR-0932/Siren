@@ -189,3 +189,11 @@ Prioritize job tracking, job URL import, skill gap guidance, interview preparati
 - Paid accounts use assigned tiers 1–3. Claims track the first authorized GET for an available PDF. Existing drafts start with unknown claim history. Copies created before copy tracking may inflate historical usage.
 - Verified all four migrations on disposable PostgreSQL, eight API tests including access, plan counts, duplicate exclusion and repeated PDF downloads, web and API type checks, web lint and production build. Chromium verified signed-out and non-admin denial, admin refresh, 30-day rows and page widths at 320, 390, 768 and 1440 pixels.
 - Next release step is to apply 0003_pdf_claim and 0004_resume_copy and regenerate Prisma Client before starting the updated API. Use an existing ADMIN account. Deployment and live payment verification were skipped. Receipt-based reporting depends on the payment ledger.
+
+### Skill learning resources · 24 December 2026
+
+- Python groups original resume and JD skills using the existing vocabulary without additional model calls. Draft alignment remains separate. Express preserves the optional review data through its existing saved content field.
+- The review panel prioritizes missing skills, followed by matched skills and refreshers. JD-only drafts show job topics. Older reports and unsupported skills omit the panel when no links apply. The local catalog covers React, Docker, Python and AWS.
+- Zustand manages the default expansion setting. A 30-day SameSite=Lax cookie scoped to /workspace stores only a boolean and uses Secure on HTTPS. Existing authentication is unchanged.
+- All 24 agent tests and 8 API tests passed, including source versus draft evidence and saved topic retrieval on disposable PostgreSQL. API type checking, web lint and production build passed. Chromium with synthetic API responses verified keyboard expansion, 16 links, preference reload, JD-only and legacy reports, and panel widths at 320, 390, 768 and 1440 pixels.
+- Next step is to extend the catalog as supported skills grow and periodically check external destinations. No paid model calls or deployment.
